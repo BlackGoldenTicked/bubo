@@ -10,6 +10,8 @@
 import { useEffect } from "react"
 import { useAtom } from "jotai"
 import {
+  chartPaletteAtom,
+  chartStyleAtom,
   fontFamilyAtom,
   themePreferenceAtom,
   themeStyleAtom,
@@ -18,6 +20,7 @@ import {
   type ThemePreference,
   type ThemeStyle,
 } from "./state/uiAtoms"
+import { resolveChartPalette, resolveChartStyle } from "./chartTheme"
 
 /** Style values accepted from storage; mirrored by the pre-paint script in index.html. */
 export const THEME_STYLES: readonly ThemeStyle[] = ["bubo", "lumno"]
@@ -68,6 +71,8 @@ export function useThemeEffect(): void {
   const [preference] = useAtom(themePreferenceAtom)
   const [style] = useAtom(themeStyleAtom)
   const [font] = useAtom(fontFamilyAtom)
+  const [chartPalette] = useAtom(chartPaletteAtom)
+  const [chartStyle] = useAtom(chartStyleAtom)
 
   useEffect(() => {
     document.documentElement.dataset.style = resolveStyle(style)
@@ -76,6 +81,14 @@ export function useThemeEffect(): void {
   useEffect(() => {
     document.documentElement.dataset.font = resolveFontFamily(font)
   }, [font])
+
+  useEffect(() => {
+    document.documentElement.dataset.chartPalette = resolveChartPalette(chartPalette)
+  }, [chartPalette])
+
+  useEffect(() => {
+    document.documentElement.dataset.chartStyle = resolveChartStyle(chartStyle)
+  }, [chartStyle])
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)")

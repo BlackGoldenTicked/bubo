@@ -1,24 +1,23 @@
 /**
- * @purpose Render monthly cashflow trend charts for overview and analysis.
+ * @purpose Render monthly cashflow trend charts for overview and analysis using Bklit UI.
  * @role    Reusable renderer chart components for income, expense, and net cashflow.
- * @deps    Recharts, renderer format utilities, and bubo CSS tokens.
+ * @deps    Bklit BarChart, ComposedChart, SeriesBar, Line, Grid, XAxis, BarXAxis, ChartTooltip.
  * @gotcha  Charts summarize past cashflow only; they must not imply asset reconciliation.
  */
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Line,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+import { useMemo, useRef } from "react"
 import { useCurrencyMoney } from "@/lib/useMoney"
+import { useChartTheme } from "@/lib/chartTheme"
+import { BarChart } from "./bklit/bar-chart"
+import { Bar } from "./bklit/bar"
+import { BarXAxis } from "./bklit/bar-x-axis"
+import { ComposedChart } from "./bklit/composed-chart"
+import { SeriesBar } from "./bklit/series-bar"
+import { Line } from "./bklit/line"
+import { Grid } from "./bklit/grid"
+import { XAxis } from "./bklit/x-axis"
+import { useChart } from "./bklit/chart-context"
+import { ChartTooltip } from "./bklit/tooltip/chart-tooltip"
 
 export interface MonthlyCashflowTrendPoint {
   month: string
@@ -28,64 +27,70 @@ export interface MonthlyCashflowTrendPoint {
   currency: string
 }
 
-interface ChartRow {
+interface ChartRow extends Record<string, unknown> {
   month: string
+  date: Date
   label: string
   income: number
   expense: number
   net: number
+  netColor: string
+}
+
+function monthToDate(month: string): Date {
+  const [y, m] = month.split("-").map(Number)
+  return new Date(y || 2026, (m || 1) - 1, 1)
 }
 
 function rowsFromTrend(data: MonthlyCashflowTrendPoint[]): ChartRow[] {
-  return data.map((row) => ({
-    month: row.month,
-    label: `${Number(row.month.slice(5, 7))}月`,
-    income: Number(row.income || 0),
-    expense: Number(row.expense || 0),
-    net: Number(row.net || 0),
-  }))
+  return data.map((row) => {
+    const net = Number(row.net || 0)
+    return {
+      month: row.month,
+      date: monthToDate(row.month),
+      label: `${Number(row.month.slice(5, 7))}月`,
+      income: Number(row.income || 0),
+      expense: Number(row.expense || 0),
+      net,
+      netColor: net >= 0 ? "var(--chart-positive)" : "var(--chart-negative)",
+    }
+  })
 }
 
-function monthFromClickData(data: unknown): string | null {
-  const payload = (data as { payload?: Partial<ChartRow> } | null)?.payload
-  return typeof payload?.month === "string" ? payload.month : null
-}
-
-function TrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean
-  payload?: Array<{ dataKey?: string; value: number; payload: ChartRow }>
-  label?: string
-}) {
+function TrendTooltipContent({ point }: { point: Record<string, unknown> }) {
   const fmtc = useCurrencyMoney()
-  if (!active || !payload?.length) return null
-  const row = payload[0].payload
+  const income = Number(point.income ?? 0)
+  const expense = Number(point.expense ?? 0)
+  const net = Number(point.net ?? 0)
+  const label = String(point.label ?? "")
+  const month = String(point.month ?? "")
   const values = [
-    { key: "income", label: "收入", value: row.income, colorClass: "text-[var(--green)]" },
-    { key: "expense", label: "支出", value: row.expense, colorClass: "text-[var(--red)]" },
+    { key: "income", label: "收入", value: income, color: "var(--chart-positive)" },
+    { key: "expense", label: "支出", value: expense, color: "var(--chart-negative)" },
     {
       key: "net",
       label: "结余",
-      value: row.net,
-      colorClass: row.net >= 0 ? "text-[var(--green)]" : "text-[var(--red)]",
+      value: net,
+      color: net >= 0 ? "var(--chart-positive)" : "var(--chart-negative)",
     },
   ]
+
   return (
-    <div className="whitespace-nowrap rounded-lg border border-[var(--hair-2)] bg-[var(--surface-1)] px-2.5 py-[7px] text-[var(--ink)] shadow-[var(--popover-shadow)]">
+    <div className="whitespace-nowrap px-2.5 py-2 text-[var(--ink)]">
       <div className="mb-1.5 text-[10.5px] text-[var(--ink-4)]">
-        {label ?? row.label} · {row.month}
+        {label} · {month}
       </div>
       <div className="grid gap-1">
         {values.map((item) => (
           <div
             key={item.key}
-            className="grid grid-cols-[34px_1fr] items-baseline gap-2 text-[11.5px]"
+            className="grid grid-cols-[34px_1fr] items-baseline gap-2.5 text-[11.5px]"
           >
             <span className="text-[var(--ink-4)]">{item.label}</span>
-            <span className={`text-right font-['IBM_Plex_Mono'] font-semibold ${item.colorClass}`}>
+            <span
+              className="text-right font-['IBM_Plex_Mono'] font-semibold"
+              style={{ color: item.color }}
+            >
               {item.key === "net" && item.value >= 0 ? "+" : item.value < 0 ? "−" : ""}
               {fmtc(Math.abs(item.value))}
             </span>
@@ -94,6 +99,12 @@ function TrendTooltip({
       </div>
     </div>
   )
+}
+
+function HoveredMonthSync({ hoveredRef }: { hoveredRef: React.MutableRefObject<number | null> }) {
+  const { hoveredBarIndex, tooltipData } = useChart()
+  hoveredRef.current = hoveredBarIndex ?? tooltipData?.index ?? null
+  return null
 }
 
 export function MonthlyNetBars({
@@ -107,44 +118,47 @@ export function MonthlyNetBars({
   showAxis?: boolean
   onMonthClick?: (month: string) => void
 }) {
-  const rows = rowsFromTrend(data)
+  const theme = useChartTheme()
+  const rows = useMemo(() => rowsFromTrend(data), [data])
+  const hoveredRef = useRef<number | null>(null)
+
+  if (rows.length === 0) return <div style={{ height }} />
+
   return (
-    <div className="relative" style={{ height }}>
-      <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={rows} margin={{ top: 6, right: 0, bottom: showAxis ? 16 : 0, left: 0 }}>
-          <Tooltip content={<TrendTooltip />} cursor={{ fill: "var(--hair-3)", radius: 2 }} />
-          <ReferenceLine y={0} stroke="var(--hair)" strokeWidth={1} />
-          {showAxis && (
-            <XAxis
-              dataKey="label"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fontSize: 10, fill: "var(--ink-4)" }}
-              interval="preserveStartEnd"
-            />
-          )}
-          <YAxis hide domain={["auto", "auto"]} />
-          <Bar
-            dataKey="net"
-            radius={[2, 2, 2, 2]}
-            isAnimationActive
-            animationDuration={650}
-            onClick={(data) => {
-              const month = monthFromClickData(data)
-              if (month) onMonthClick?.(month)
-            }}
-            className={onMonthClick ? "cursor-pointer" : "cursor-default"}
-          >
-            {rows.map((row) => (
-              <Cell
-                key={row.month}
-                fill={row.net >= 0 ? "var(--green)" : "var(--red)"}
-                fillOpacity={Math.abs(row.net) > 0 ? 0.72 : 0.18}
-              />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+    <div
+      className={`bklit-chart-surface relative w-full ${onMonthClick ? "cursor-pointer" : ""}`}
+      style={{ height }}
+      onClick={() => {
+        if (!onMonthClick) return
+        const idx = hoveredRef.current
+        const row = idx != null ? rows[idx] : undefined
+        if (row) onMonthClick(row.month)
+      }}
+    >
+      <BarChart
+        data={rows}
+        xDataKey="label"
+        aspectRatio=""
+        barGap={0.28}
+        margin={{ top: 8, right: 4, bottom: showAxis ? 26 : 4, left: 4 }}
+        animationDuration={theme.animationDuration}
+        className="h-full w-full"
+      >
+        <HoveredMonthSync hoveredRef={hoveredRef} />
+        {theme.showGrid && <Grid horizontal vertical={false} numTicksRows={3} />}
+        <Bar
+          dataKey="net"
+          fill="var(--chart-positive)"
+          colorKey="netColor"
+          lineCap={theme.barRadius}
+          fadedOpacity={0.3}
+        />
+        {showAxis && <BarXAxis showAllLabels={rows.length <= 12} />}
+        <ChartTooltip
+          showDatePill={false}
+          content={({ point }) => <TrendTooltipContent point={point} />}
+        />
+      </BarChart>
     </div>
   )
 }
@@ -158,58 +172,60 @@ export function MonthlyCashflowCombo({
   height?: number
   onMonthClick?: (month: string) => void
 }) {
-  const rows = rowsFromTrend(data)
+  const theme = useChartTheme()
+  const rows = useMemo(() => rowsFromTrend(data), [data])
+  const labels = useMemo(() => rows.map((r) => r.label), [rows])
+  const hoveredRef = useRef<number | null>(null)
+
+  if (rows.length === 0) return <div style={{ height }} />
+
   return (
-    <div className="relative" style={{ height }}>
-      <ResponsiveContainer width="100%" height={height}>
-        <ComposedChart
-          data={rows}
-          margin={{ top: 10, right: 6, bottom: 0, left: 0 }}
-          barCategoryGap={10}
-        >
-          <CartesianGrid stroke="var(--hair-3)" vertical={false} />
-          <XAxis
-            dataKey="label"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fontSize: 10.5, fill: "var(--ink-4)" }}
-          />
-          <YAxis hide />
-          <Tooltip content={<TrendTooltip />} cursor={{ fill: "var(--hair-3)", radius: 2 }} />
-          <Bar
-            dataKey="income"
-            fill="var(--green)"
-            fillOpacity={0.36}
-            radius={[2, 2, 0, 0]}
-            onClick={(data) => {
-              const month = monthFromClickData(data)
-              if (month) onMonthClick?.(month)
-            }}
-            className={onMonthClick ? "cursor-pointer" : "cursor-default"}
-          />
-          <Bar
-            dataKey="expense"
-            fill="var(--red)"
-            fillOpacity={0.32}
-            radius={[2, 2, 0, 0]}
-            onClick={(data) => {
-              const month = monthFromClickData(data)
-              if (month) onMonthClick?.(month)
-            }}
-            className={onMonthClick ? "cursor-pointer" : "cursor-default"}
-          />
-          <Line
-            type="monotone"
-            dataKey="net"
-            stroke="var(--ink)"
-            strokeWidth={2}
-            dot={{ r: 2.4, fill: "var(--surface-1)", stroke: "var(--ink)", strokeWidth: 1.4 }}
-            activeDot={{ r: 3.5, fill: "var(--ink)", stroke: "var(--surface-1)", strokeWidth: 1.4 }}
-            isAnimationActive
-            animationDuration={700}
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
+    <div
+      className={`bklit-chart-surface relative w-full ${onMonthClick ? "cursor-pointer" : ""}`}
+      style={{ height }}
+      onClick={() => {
+        if (!onMonthClick) return
+        const idx = hoveredRef.current
+        const row = idx != null ? rows[idx] : undefined
+        if (row) onMonthClick(row.month)
+      }}
+    >
+      <ComposedChart
+        data={rows}
+        xDataKey="date"
+        aspectRatio=""
+        barGap={4}
+        maxBarSize={18}
+        margin={{ top: 12, right: 10, bottom: 28, left: 10 }}
+        animationDuration={theme.animationDuration}
+        className="h-full w-full"
+      >
+        <HoveredMonthSync hoveredRef={hoveredRef} />
+        {theme.showGrid && <Grid horizontal vertical={false} numTicksRows={4} />}
+        <SeriesBar
+          dataKey="income"
+          fill="var(--chart-positive)"
+          radius={theme.barRadius}
+          fadedOpacity={0.32}
+        />
+        <SeriesBar
+          dataKey="expense"
+          fill="var(--chart-negative)"
+          radius={theme.barRadius}
+          fadedOpacity={0.32}
+        />
+        <Line
+          dataKey="net"
+          stroke="var(--chart-1)"
+          strokeWidth={theme.strokeWidth}
+          fadeEdges={false}
+        />
+        <XAxis labels={labels} numTicks={Math.min(rows.length, 12)} />
+        <ChartTooltip
+          showDatePill={false}
+          content={({ point }) => <TrendTooltipContent point={point} />}
+        />
+      </ComposedChart>
     </div>
   )
 }

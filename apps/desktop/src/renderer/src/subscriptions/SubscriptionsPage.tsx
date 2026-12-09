@@ -29,11 +29,14 @@ import { localDateKey, monthCells } from "@/lib/dates"
 import { SUBSCRIPTION_CATEGORY_COLORS } from "@/lib/domainDisplay"
 import { useMoney } from "@/lib/useMoney"
 import { SubscriptionDetailPanel } from "./SubscriptionDetailPanel"
+import { CategoryDonut } from "../components/charts/CategoryDonut"
+import { HorizontalRankBars } from "../components/charts/HorizontalRankBars"
 import { FormField } from "../components/ui/FormField"
 import { CurrencySelect } from "../components/ui/CurrencySelect"
 import { DateInput } from "../components/ui/DateInput"
 import { MoneyAmount } from "../components/ui/MoneyAmount"
 import { useCurrentRates } from "@/lib/useCurrentRates"
+import { currencySymbol } from "@bubo/shared"
 import { nextSubscriptionChargeDate, projectSubscriptionPlans } from "@bubo/shared"
 
 interface Sub {
@@ -715,6 +718,45 @@ export function SubscriptionsPage() {
             <SubscriptionDetailPanel id={selectedId} onBack={() => setSelectedId(null)} />
           ) : (
             <div style={{ padding: "20px 32px 112px" }}>
+              {subs.length > 0 && (
+                <div className="mb-6 grid grid-cols-1 items-center gap-4 rounded-[12px] border border-[var(--hair-2)] bg-[var(--surface-2)] px-4 py-3.5 lg:grid-cols-[164px_1fr]">
+                  <div className="flex flex-col items-center">
+                    <CategoryDonut
+                      segments={subs.map((sub) => {
+                        const baseAmt = toDisplay(sub.amt, sub.cur) ?? 0
+                        const monthly = sub.cycle === "年" ? baseAmt / 12 : baseAmt
+                        return { id: sub.id, label: sub.name, value: monthly }
+                      })}
+                      size={144}
+                      centerLabel="月均占比"
+                      formatValue={(v) => `${baseSymbol}${fmt(v)}`}
+                      onSelect={(seg) => setSelectedId(seg.id)}
+                      usePaletteColors
+                    />
+                  </div>
+                  <div className="min-w-0 lg:border-l lg:border-[var(--hair-2)] lg:pl-4">
+                    <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">
+                      月均订阅费用对比
+                    </div>
+                    <HorizontalRankBars
+                      items={[...subs]
+                        .map((sub) => {
+                          const baseAmt = toDisplay(sub.amt, sub.cur) ?? 0
+                          const monthly = sub.cycle === "年" ? baseAmt / 12 : baseAmt
+                          return {
+                            id: sub.id,
+                            label: sub.name,
+                            value: monthly,
+                            sublabel: `${sub.cycle}付 · ${currencySymbol(sub.cur)}${fmt(sub.amt)}`,
+                          }
+                        })
+                        .sort((a, b) => b.value - a.value)}
+                      height={136}
+                      formatValue={(v) => `${baseSymbol}${fmt(v)}/月`}
+                    />
+                  </div>
+                </div>
+              )}
               <div style={{ display: "flex", alignItems: "baseline", marginBottom: 12 }}>
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
                   {year} 年 {mon} 月

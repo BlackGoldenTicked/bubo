@@ -18,7 +18,8 @@
     "coverage",
     ".turbo",
     ".cache",
-    "templates"
+    "templates",
+    "bklit"
   ],
   "nonModuleDirs": [
     "hooks",

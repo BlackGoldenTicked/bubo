@@ -28,6 +28,25 @@ export type ThemeStyle = "bubo" | "lumno"
  */
 export type FontFamily = "default" | "plex" | "mono"
 
+/**
+ * Color palette applied to all Bklit charts via `data-chart-palette` on `<html>`.
+ * "bubo" tracks the active app skin; the rest are Bklit's curated multi-hue palettes.
+ */
+export type ChartPalette =
+  | "bubo"
+  | "primary"
+  | "ocean"
+  | "sunset"
+  | "grove"
+  | "vivid"
+  | "monochrome"
+
+/**
+ * Visual style applied to Bklit charts via `data-chart-style` and `useChartTheme()`.
+ * Controls fill richness, grid visibility, stroke weight, and bar rounding.
+ */
+export type ChartStyle = "rich" | "classic" | "minimal"
+
 /** When true, every money amount renders masked (for demos, screenshots, or onlookers). */
 export const amountsHiddenAtom = atomWithStorage<boolean>("bubo.amountsHidden", false)
 
@@ -45,3 +64,9 @@ export const themeStyleAtom = atomWithStorage<ThemeStyle>("bubo.style", "bubo")
 
 /** Typography preference applied by `useThemeEffect` as the `data-font` attribute. */
 export const fontFamilyAtom = atomWithStorage<FontFamily>("bubo.font", "default")
+
+/** Chart color palette applied by `useThemeEffect` as `data-chart-palette`. */
+export const chartPaletteAtom = atomWithStorage<ChartPalette>("bubo.chartPalette", "primary")
+
+/** Chart visual style applied by `useThemeEffect` as `data-chart-style`. */
+export const chartStyleAtom = atomWithStorage<ChartStyle>("bubo.chartStyle", "rich")

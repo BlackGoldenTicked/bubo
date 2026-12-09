@@ -1,0 +1,198 @@
+/**
+ * @purpose Theme tokens and multi-palette definitions for Bklit UI chart components.
+ * @role    Maps Bklit's `--chart-*` and `--legend*` tokens onto bubo's light/dark modes and
+ *          user-selected chart color palettes (`data-chart-palette`).
+ * @deps    Tailwind v4 `@theme inline` and bubo semantic tokens (`--surface-1`, `--ink`, etc.).
+ * @gotcha  bubo switches light/dark with `data-theme="dark"` on `<html>` (not `.dark`), so every
+ *          dark chart palette block targets `:root[data-theme="dark"]`.
+ */
+
+@theme inline {
+  --color-chart-line-primary: var(--chart-line-primary);
+  --color-chart-line-secondary: var(--chart-line-secondary);
+  --color-chart-brush-border: var(--chart-brush-border);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-chart-scale-02: var(--chart-scale-02);
+  --color-chart-scale-03: var(--chart-scale-03);
+  --color-chart-scale-04: var(--chart-scale-04);
+  --color-chart-scale-05: var(--chart-scale-05);
+  --color-legend: var(--legend);
+  --color-legend-foreground: var(--legend-foreground);
+  --color-legend-muted: var(--legend-muted);
+  --color-legend-muted-foreground: var(--legend-muted-foreground);
+  --color-legend-track: var(--legend-track);
+}
+
+/* =====================================================================
+   Base Bklit tokens — Primary (Indigo) palette default, Light mode
+   ===================================================================== */
+:root {
+  --chart-1: oklch(0.585 0.233 277.117);
+  --chart-2: oklch(0.795 0.184 86.047);
+  --chart-3: oklch(0.558 0.214 302.321);
+  --chart-4: oklch(0.56 0.04 220);
+  --chart-5: oklch(0.24 0.01 260);
+  --chart-positive: oklch(0.62 0.17 162.48);
+  --chart-negative: oklch(0.61 0.22 25.331);
+
+  --chart-background: var(--surface-1);
+  --chart-foreground: var(--ink);
+  --chart-foreground-muted: var(--ink-4);
+  --chart-label: var(--ink-4);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-2);
+  --chart-crosshair: color-mix(in oklab, var(--chart-1) 45%, var(--hair-2));
+  --chart-grid: var(--hair-3);
+  --chart-brush-border: var(--hair-2);
+  --chart-tooltip-background: var(--surface-1);
+  --chart-tooltip-foreground: var(--ink);
+  --chart-tooltip-muted: var(--ink-4);
+  --chart-marker-background: var(--surface-2);
+  --chart-marker-border: var(--hair-2);
+  --chart-marker-foreground: var(--ink-2);
+  --chart-scale-mix: var(--surface-1);
+  --chart-scale-01: var(--hair-3);
+  --chart-scale-02: color-mix(in oklab, var(--chart-1) 30%, var(--chart-scale-mix));
+  --chart-scale-03: color-mix(in oklab, var(--chart-1) 52%, var(--chart-scale-mix));
+  --chart-scale-04: color-mix(in oklab, var(--chart-1) 76%, var(--chart-scale-mix));
+  --chart-scale-05: var(--chart-1);
+  --chart-scale-pattern-color: var(--surface-1);
+  --chart-indicator-color: var(--ink);
+  --chart-indicator-secondary-color: var(--hair-2);
+  --chart-marker-badge-background: var(--ink);
+  --chart-marker-badge-foreground: var(--surface-1);
+  --chart-segment-background: color-mix(in oklab, var(--ink) 5%, transparent);
+  --chart-segment-line: color-mix(in oklab, var(--ink) 20%, transparent);
+
+  --legend: var(--surface-1);
+  --legend-foreground: var(--ink);
+  --legend-muted: var(--surface-2);
+  --legend-muted-foreground: var(--ink-4);
+  --legend-track: var(--hair-2);
+}
+
+:root[data-theme="dark"] {
+  --chart-1: oklch(0.673 0.215 276.935);
+  --chart-2: oklch(0.852 0.199 91.936);
+  --chart-3: oklch(0.714 0.203 305.504);
+  --chart-4: oklch(0.704 0.04 220);
+  --chart-5: oklch(0.92 0.005 260);
+  --chart-positive: oklch(0.765 0.177 163.223);
+  --chart-negative: oklch(0.704 0.191 22.216);
+
+  --chart-scale-mix: var(--surface-2);
+  --chart-scale-01: color-mix(in oklab, var(--ink) 10%, var(--surface-2));
+  --chart-segment-background: color-mix(in oklab, var(--ink) 8%, transparent);
+  --chart-segment-line: color-mix(in oklab, var(--ink) 24%, transparent);
+}
+
+/* =====================================================================
+   Palette: bubo (follows active app skin)
+   ===================================================================== */
+:root[data-chart-palette="bubo"] {
+  --chart-1: var(--accent);
+  --chart-2: var(--green);
+  --chart-3: var(--red);
+  --chart-4: oklch(0.623 0.214 259.815);
+  --chart-5: oklch(0.627 0.265 303.9);
+  --chart-positive: var(--green);
+  --chart-negative: var(--red);
+}
+
+/* =====================================================================
+   Palette: Ocean
+   ===================================================================== */
+:root[data-chart-palette="ocean"] {
+  --chart-1: oklch(0.546 0.245 262.881);
+  --chart-2: oklch(0.685 0.149 215.221);
+  --chart-3: oklch(0.65 0.145 181.912);
+  --chart-4: oklch(0.585 0.204 277.117);
+  --chart-5: oklch(0.746 0.14 230.318);
+}
+:root[data-theme="dark"][data-chart-palette="ocean"] {
+  --chart-1: oklch(0.673 0.215 262.881);
+  --chart-2: oklch(0.789 0.154 211.53);
+  --chart-3: oklch(0.777 0.152 181.912);
+  --chart-4: oklch(0.685 0.182 276.935);
+  --chart-5: oklch(0.828 0.111 230.318);
+}
+
+/* =====================================================================
+   Palette: Sunset
+   ===================================================================== */
+:root[data-chart-palette="sunset"] {
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.645 0.246 16.439);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.558 0.288 302.321);
+  --chart-5: oklch(0.656 0.241 354.308);
+}
+:root[data-theme="dark"][data-chart-palette="sunset"] {
+  --chart-1: oklch(0.75 0.183 55.934);
+  --chart-2: oklch(0.712 0.194 13.428);
+  --chart-3: oklch(0.828 0.189 84.429);
+  --chart-4: oklch(0.714 0.203 305.504);
+  --chart-5: oklch(0.718 0.202 349.761);
+}
+
+/* =====================================================================
+   Palette: Grove
+   ===================================================================== */
+:root[data-chart-palette="grove"] {
+  --chart-1: oklch(0.596 0.145 163.225);
+  --chart-2: oklch(0.648 0.2 131.684);
+  --chart-3: oklch(0.6 0.118 184.704);
+  --chart-4: oklch(0.666 0.179 58.318);
+  --chart-5: oklch(0.553 0.013 58.071);
+}
+:root[data-theme="dark"][data-chart-palette="grove"] {
+  --chart-1: oklch(0.765 0.177 163.223);
+  --chart-2: oklch(0.841 0.238 128.85);
+  --chart-3: oklch(0.777 0.152 181.912);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.709 0.01 56.259);
+}
+
+/* =====================================================================
+   Palette: Vivid
+   ===================================================================== */
+:root[data-chart-palette="vivid"] {
+  --chart-1: oklch(0.541 0.281 293.009);
+  --chart-2: oklch(0.656 0.241 354.308);
+  --chart-3: oklch(0.685 0.169 209.6);
+  --chart-4: oklch(0.648 0.2 131.684);
+  --chart-5: oklch(0.646 0.222 41.116);
+}
+:root[data-theme="dark"][data-chart-palette="vivid"] {
+  --chart-1: oklch(0.702 0.183 293.541);
+  --chart-2: oklch(0.718 0.202 349.761);
+  --chart-3: oklch(0.789 0.154 211.53);
+  --chart-4: oklch(0.841 0.238 128.85);
+  --chart-5: oklch(0.75 0.183 55.934);
+}
+
+/* =====================================================================
+   Palette: Monochrome
+   ===================================================================== */
+:root[data-chart-palette="monochrome"] {
+  --chart-1: oklch(0.216 0.006 56.043);
+  --chart-2: oklch(0.444 0.011 73.639);
+  --chart-3: oklch(0.553 0.013 58.071);
+  --chart-4: oklch(0.709 0.01 56.259);
+  --chart-5: oklch(0.869 0.005 56.366);
+}
+:root[data-theme="dark"][data-chart-palette="monochrome"] {
+  --chart-1: oklch(0.92 0.004 286.32);
+  --chart-2: oklch(0.705 0.015 286.067);
+  --chart-3: oklch(0.552 0.016 285.938);
+  --chart-4: oklch(0.442 0.017 285.786);
+  --chart-5: oklch(0.32 0.01 285.8);
+}
+
+/* Remove focus ring from SVG chart surfaces */
+.bklit-chart-surface svg:focus,
+.bklit-chart-surface svg *:focus {
+  outline: none !important;
+}

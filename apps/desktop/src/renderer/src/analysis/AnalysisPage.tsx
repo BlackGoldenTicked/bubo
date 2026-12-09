@@ -24,6 +24,7 @@ import {
   MonthlyNetBars,
   type MonthlyCashflowTrendPoint,
 } from "../components/charts/MonthlyCashflowCharts"
+import { MetricGauge } from "../components/charts/MetricGauge"
 
 type RangeKey = "6m" | "12m" | "year"
 
@@ -62,15 +63,18 @@ function Legend() {
   return (
     <div className="flex items-center gap-3.5">
       {[
-        { label: "收入", colorClass: "bg-[var(--green)]" },
-        { label: "支出", colorClass: "bg-[var(--red)]" },
-        { label: "结余", colorClass: "bg-[var(--ink)]" },
+        { label: "收入", color: "var(--chart-positive)" },
+        { label: "支出", color: "var(--chart-negative)" },
+        { label: "结余", color: "var(--chart-1)" },
       ].map((item) => (
         <span
           key={item.label}
           className="inline-flex items-center gap-1.5 text-[10.5px] text-[var(--ink-4)]"
         >
-          <span className={`h-2 w-2 rounded-[2px] opacity-70 ${item.colorClass}`} />
+          <span
+            className="h-2 w-2 rounded-[2px]"
+            style={{ background: item.color }}
+          />
           {item.label}
         </span>
       ))}
@@ -164,12 +168,22 @@ export function AnalysisPage() {
                   </div>
                 </div>
               </div>
-              <div className="ml-auto flex items-center gap-3.5">
-                <Dim className="text-[10.5px]">
-                  正结余 {positiveMonths}/{trend.length || range.months} 月
-                  {previous ? ` · 较上月 ${signed(latestDelta)}` : ""}
-                </Dim>
-                <RangeControl value={rangeKey} onChange={setRangeKey} />
+              <div className="ml-auto flex items-center gap-4">
+                {incomeTotal > 0 && (
+                  <MetricGauge
+                    percent={(netTotal / incomeTotal) * 100}
+                    label="结余率"
+                    tone={netTotal >= 0 ? "positive" : "negative"}
+                    size={96}
+                  />
+                )}
+                <div className="flex flex-col items-end gap-2">
+                  <Dim className="text-[10.5px]">
+                    正结余 {positiveMonths}/{trend.length || range.months} 月
+                    {previous ? ` · 较上月 ${signed(latestDelta)}` : ""}
+                  </Dim>
+                  <RangeControl value={rangeKey} onChange={setRangeKey} />
+                </div>
               </div>
             </div>
 

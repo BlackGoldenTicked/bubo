@@ -6,6 +6,7 @@
  */
 
 @import "@bubo/ui/styles";
+@import "./styles/bklit-charts.css";
 
 /* Custom scrollbar for virtual table — matches Radix ScrollArea exactly */
 .bubo-scroller {
@@ -75,13 +76,4 @@
 .sub-cal .cell.today .dn {
   color: var(--accent) !important;
   font-weight: 700 !important;
-}
-
-/* Remove focus ring from recharts SVG elements */
-.recharts-wrapper,
-.recharts-wrapper svg,
-.recharts-surface,
-.recharts-wrapper *:focus,
-.recharts-wrapper *:focus-visible {
-  outline: none !important;
 }

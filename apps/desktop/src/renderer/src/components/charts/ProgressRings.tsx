@@ -1,0 +1,126 @@
+/**
+ * @purpose Reusable Bklit concentric RingChart for budget consumption and loan repayment progress.
+ * @role    Multi-ring progress visualization with interactive center readout.
+ * @deps    Bklit RingChart, Ring, and chartTheme.
+ * @gotcha  Displays ratios (0..100%) without mutating underlying forecast or cashflow records.
+ *          Renders its own center readout so resting state shows average % instead of RingCenter's
+ *          raw-sum "Total" default.
+ */
+
+import { useMemo, useState } from "react"
+import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
+import { RingChart } from "./bklit/ring-chart"
+import { Ring } from "./bklit/ring"
+
+export interface ProgressRingItem {
+  id: string
+  label: string
+  /** Current completed or spent amount. */
+  value: number
+  /** Target limit or total amount. */
+  maxValue: number
+  color?: string
+}
+
+interface Props {
+  items: ProgressRingItem[]
+  size?: number
+  defaultLabel?: string
+  formatSummary?: (item: ProgressRingItem) => string
+}
+
+export function ProgressRings({
+  items,
+  size = 140,
+  defaultLabel = "平均进度",
+  formatSummary,
+}: Props) {
+  const theme = useChartTheme()
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+
+  const capped = useMemo(
+    () =>
+      items.slice(0, 5).map((item, idx) => ({
+        ...item,
+        safeMax: Math.max(item.maxValue, 0.01),
+        pct: item.maxValue > 0 ? Math.round((item.value / item.maxValue) * 100) : 0,
+        resolvedColor:
+          theme.palette === "bubo" && item.color ? item.color : chartSeriesColor(idx),
+      })),
+    [items, theme.palette],
+  )
+
+  if (capped.length === 0) return null
+
+  const ringData = capped.map((item) => ({
+    label: item.label,
+    value: Math.min(item.value, item.safeMax),
+    maxValue: item.safeMax,
+    color: item.resolvedColor,
+  }))
+
+  const avgPct = Math.round(capped.reduce((s, item) => s + item.pct, 0) / capped.length)
+  const active = hoveredIndex != null ? capped[hoveredIndex] : null
+  const strokeWidth = capped.length >= 4 ? 8 : 10
+  const ringGap = capped.length >= 4 ? 3.5 : 4.5
+  const baseInnerRadius = Math.max(28, Math.round(size * 0.24))
+
+  return (
+    <div className="bklit-chart-surface flex items-center gap-4">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <RingChart
+          data={ringData}
+          size={size}
+          strokeWidth={strokeWidth}
+          ringGap={ringGap}
+          baseInnerRadius={baseInnerRadius}
+          hoveredIndex={hoveredIndex}
+          onHoverChange={setHoveredIndex}
+          animationDuration={theme.animationDuration}
+        >
+          {ringData.map((ring, idx) => (
+            <Ring
+              key={capped[idx]!.id}
+              index={idx}
+              color={ring.color}
+              lineCap={theme.style === "minimal" ? "butt" : "round"}
+            />
+          ))}
+        </RingChart>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div className="max-w-[56px] truncate text-[9.5px] leading-tight text-[var(--ink-4)]">
+            {active ? active.label : defaultLabel}
+          </div>
+          <div className="font-['IBM_Plex_Mono'] text-[13px] font-bold leading-tight text-[var(--ink)]">
+            {active ? `${active.pct}%` : `${avgPct}%`}
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {capped.map((item, idx) => {
+          const isHovered = hoveredIndex === idx
+          return (
+            <div
+              key={item.id}
+              onMouseEnter={() => setHoveredIndex(idx)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              className="flex items-center gap-2 rounded-[6px] px-1.5 py-0.5 text-[11.5px] transition-colors"
+              style={{
+                background: isHovered ? "var(--surface-2)" : "transparent",
+              }}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: item.resolvedColor }}
+              />
+              <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{item.label}</span>
+              <span className="shrink-0 font-['IBM_Plex_Mono'] text-[11px] font-semibold text-[var(--ink)]">
+                {formatSummary ? formatSummary(item) : `${item.pct}%`}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

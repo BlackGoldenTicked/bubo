@@ -54,6 +54,10 @@ import { DateRangeFilter, FILTER_LABEL_CLASS, FilterSelectField } from "./filter
 import { ColorDot } from "../components/ui/ColorDot"
 import { Dim } from "../components/ui/Dim"
 import { DailyBars } from "../components/charts/DailyBars"
+import { CategoryDonut } from "../components/charts/CategoryDonut"
+import { SpendingHeatmap } from "../components/charts/SpendingHeatmap"
+import { Segmented } from "@bubo/ui"
+import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
 import { FormField } from "../components/ui/FormField"
 
 const TIME_FILTER_KEYS = [
@@ -246,135 +250,38 @@ function DonutChart({
   selectedCategoryFilter,
   onSelectCategory,
   size = 140,
-  thick = 28,
+  centerLabel = "分类占比",
 }: {
   segments: FlowBreakdownSegment[]
   selectedCategoryFilter: string
   onSelectCategory: (segment: FlowBreakdownSegment) => void
   size?: number
   thick?: number
+  centerLabel?: string
 }) {
-  type Seg = FlowBreakdownSegment & { frac: number; d: string }
   const fmt = useMoney()
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; seg: Seg } | null>(null)
   const total = segments.reduce((s, x) => s + x.amt, 0)
   if (total === 0) return null
-  const r = (size - thick) / 2
-  const cx = size / 2,
-    cy = size / 2
-  let angle = -Math.PI / 2
-  const paths = segments.map((seg) => {
-    const frac = seg.amt / total
-    const start = angle
-    angle += frac * 2 * Math.PI
-    const x1 = cx + r * Math.cos(start),
-      y1 = cy + r * Math.sin(start)
-    const x2 = cx + r * Math.cos(angle),
-      y2 = cy + r * Math.sin(angle)
-    const large = frac > 0.5 ? 1 : 0
-    return {
-      ...seg,
-      frac: frac,
-      d: `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} Z`,
-    }
-  })
+  const activeSeg = segments.find((seg) =>
+    categoryFilterIncludes(selectedCategoryFilter, seg.categoryFilterValue),
+  )
   return (
-    <div style={{ position: "relative", display: "inline-block" }}>
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        style={{ display: "block" }}
-        onMouseLeave={() => setTooltip(null)}
-      >
-        {paths.map((p, i) => (
-          <path
-            key={i}
-            d={p.d}
-            fill={p.color}
-            role="button"
-            tabIndex={0}
-            aria-label={`筛选${p.name}`}
-            style={{
-              cursor: "pointer",
-              opacity: categoryFilterIncludes(selectedCategoryFilter, p.categoryFilterValue)
-                ? 1
-                : 0.45,
-              transition: "opacity 0.1s",
-            }}
-            onClick={() => onSelectCategory(p)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" && event.key !== " ") return
-              event.preventDefault()
-              onSelectCategory(p)
-            }}
-            onMouseEnter={(e) => {
-              const rect = e.currentTarget.closest("svg")!.getBoundingClientRect()
-              setTooltip({ x: e.clientX - rect.left, y: e.clientY - rect.top, seg: p })
-            }}
-            onMouseMove={(e) => {
-              const rect = e.currentTarget.closest("svg")!.getBoundingClientRect()
-              setTooltip((t) =>
-                t ? { ...t, x: e.clientX - rect.left, y: e.clientY - rect.top } : null,
-              )
-            }}
-          />
-        ))}
-        <circle
-          cx={cx}
-          cy={cy}
-          r={r - thick / 2}
-          fill="var(--surface-1)"
-          style={{ pointerEvents: "none" }}
-        />
-      </svg>
-      {tooltip && (
-        <div
-          style={{
-            position: "absolute",
-            left: tooltip.x + 10,
-            top: tooltip.y - 10,
-            background: "var(--surface-1)",
-            border: "1px solid var(--hair-2)",
-            borderRadius: 7,
-            padding: "6px 10px",
-            boxShadow: "var(--popover-shadow)",
-            pointerEvents: "none",
-            whiteSpace: "nowrap",
-            zIndex: 10,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 2,
-                background: tooltip.seg.color,
-                display: "inline-block",
-                flexShrink: 0,
-              }}
-            />
-            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink)" }}>
-              {tooltip.seg.name}
-            </span>
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 13,
-              color: "var(--ink)",
-              fontWeight: 600,
-            }}
-          >
-            ¥{fmt(tooltip.seg.amt)}
-          </div>
-          <div style={{ fontSize: 11, color: "var(--ink-4)", marginTop: 2 }}>
-            {Math.round(tooltip.seg.frac * 100)}% 占比
-          </div>
-        </div>
-      )}
-    </div>
+    <CategoryDonut
+      segments={segments.map((seg) => ({
+        id: seg.categoryFilterValue,
+        label: seg.name,
+        value: seg.amt,
+        color: seg.color,
+      }))}
+      size={size}
+      centerLabel={centerLabel}
+      selectedId={selectedCategoryFilter === "all" ? null : activeSeg?.categoryFilterValue ?? null}
+      formatValue={(v) => (v >= 10000 ? `¥${(v / 10000).toFixed(1)}万` : `¥${fmt(v)}`)}
+      onSelect={(seg) => {
+        const matched = segments.find((item) => item.categoryFilterValue === seg.id)
+        if (matched) onSelectCategory(matched)
+      }}
+    />
   )
 }
 
@@ -490,6 +397,7 @@ function toTx(event: CashflowEventSummary, index: number, categoryColor: string 
 
 export function ImportsPage() {
   const fmt = useMoney()
+  const chartTheme = useChartTheme()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
   const bulk = useBulkSelection()
@@ -498,6 +406,7 @@ export function ImportsPage() {
   const [showCashflowSankey, setShowCashflowSankey] = useState(false)
   const [voiceTxForm, setVoiceTxForm] = useState<TxForm | undefined>(undefined)
   const [editingTx, setEditingTx] = useState<Tx | null>(null)
+  const [dailyChartMode, setDailyChartMode] = useState<"bars" | "heatmap">("bars")
 
   const voiceTrace = useMutation(trpc.voice.trace.mutationOptions())
 
@@ -993,12 +902,21 @@ export function ImportsPage() {
           </div>
         </div>
 
-        {/* Daily bars */}
+        {/* Daily bars / Heatmap */}
         <div>
-          <div style={{ display: "flex", alignItems: "baseline", marginBottom: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-2)" }}>
               每日{analysisLabel}
             </span>
+            <Segmented
+              options={[
+                { key: "bars", label: "柱状图" },
+                { key: "heatmap", label: "热力图" },
+              ]}
+              value={dailyChartMode}
+              onChange={(key) => setDailyChartMode(key as "bars" | "heatmap")}
+              aria-label="每日走势视图"
+            />
             <span style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--ink-4)" }}>
               {sorted.length} 笔 · {analysisLabel} {analysisCount} 笔 · 导入证据{" "}
               {statementLinesQuery.data?.length ?? 0} 行 · 日均 ¥
@@ -1012,24 +930,35 @@ export function ImportsPage() {
               </Link>
             </span>
           </div>
-          <DailyBars
-            data={dailyBars}
-            labels={dailyBarLabels}
-            color={analysisColor}
-            todayIndex={dailyBars.length - 1}
-            height={56}
-            onBarClick={(index) => {
-              const bucket = dailyBuckets[index]
-              if (!bucket) return
-              applyCustomDateRange(bucket.from, bucket.to)
-            }}
-          />
-          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 5 }}>
-            <Dim style={{ fontSize: 9.5 }}>{dailyAxisStart}</Dim>
-            <Dim style={{ fontSize: 9.5, color: "var(--accent)", fontWeight: 600 }}>
-              {dailyAxisEnd}
-            </Dim>
-          </div>
+          {dailyChartMode === "bars" ? (
+            <>
+              <DailyBars
+                data={dailyBars}
+                labels={dailyBarLabels}
+                color={analysisColor}
+                todayIndex={dailyBars.length - 1}
+                height={56}
+                onBarClick={(index) => {
+                  const bucket = dailyBuckets[index]
+                  if (!bucket) return
+                  applyCustomDateRange(bucket.from, bucket.to)
+                }}
+              />
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 5 }}>
+                <Dim style={{ fontSize: 9.5 }}>{dailyAxisStart}</Dim>
+                <Dim style={{ fontSize: 9.5, color: "var(--accent)", fontWeight: 600 }}>
+                  {dailyAxisEnd}
+                </Dim>
+              </div>
+            </>
+          ) : (
+            <SpendingHeatmap
+              points={sorted
+                .filter((tx) => (kindFilter === "income" ? tx.flowKind === "income" : tx.flowKind === "expense"))
+                .map((tx) => ({ date: tx.date, amount: tx.amount }))}
+              weeks={16}
+            />
+          )}
         </div>
       </div>
 
@@ -1304,46 +1233,18 @@ export function ImportsPage() {
                 {analysisLabel}类别 · 当前筛选
               </div>
               <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
-                <div style={{ position: "relative", width: 240, height: 240 }}>
-                  <DonutChart
-                    segments={flowBreakdown}
-                    selectedCategoryFilter={categoryFilter}
-                    onSelectCategory={applyCategoryBreakdownFilter}
-                    size={240}
-                    thick={42}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      display: "grid",
-                      placeItems: "center",
-                      textAlign: "center",
-                      pointerEvents: "none",
-                    }}
-                  >
-                    <div>
-                      <Dim style={{ fontSize: 9.5 }}>{analysisLabel}</Dim>
-                      <div
-                        style={{
-                          fontFamily: "var(--font-mono)",
-                          fontWeight: 700,
-                          fontSize: 15,
-                          marginTop: 3,
-                        }}
-                      >
-                        ¥
-                        {analysisTotal >= 10000
-                          ? `${(analysisTotal / 10000).toFixed(1)}万`
-                          : fmt(analysisTotal)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <DonutChart
+                  segments={flowBreakdown}
+                  selectedCategoryFilter={categoryFilter}
+                  onSelectCategory={applyCategoryBreakdownFilter}
+                  size={220}
+                  centerLabel={analysisLabel}
+                />
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {flowBreakdown.map((c) => {
+                {flowBreakdown.map((c, idx) => {
                   const isActive = categoryFilterIncludes(categoryFilter, c.categoryFilterValue)
+                  const dotColor = chartTheme.palette === "bubo" ? c.color : chartSeriesColor(idx)
                   return (
                     <button
                       key={c.categoryFilterValue}
@@ -1369,7 +1270,7 @@ export function ImportsPage() {
                         transition: "background 0.1s, opacity 0.1s",
                       }}
                     >
-                      <ColorDot color={c.color} size={7} />
+                      <ColorDot color={dotColor} size={7} />
                       <span style={{ fontSize: 12, color: "var(--ink-2)", flex: 1 }}>{c.name}</span>
                       <span
                         style={{

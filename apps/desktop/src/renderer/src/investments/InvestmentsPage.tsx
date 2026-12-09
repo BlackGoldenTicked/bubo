@@ -35,6 +35,8 @@ import { ContractsPanel } from "./ContractsPanel"
 import { TradeModal, emptyTradeForm, type TradeForm } from "./TradeModal"
 import { QuoteModal, emptyQuoteForm, type QuoteForm } from "./QuoteModal"
 import { DeltaText } from "../components/ui/DeltaText"
+import { CategoryDonut } from "../components/charts/CategoryDonut"
+import { HorizontalRankBars } from "../components/charts/HorizontalRankBars"
 import {
   computePositionPnl,
   INSTRUMENT_LABELS,
@@ -463,6 +465,52 @@ export function InvestmentsPage() {
             <Panel defaultSize={60} minSize={30}>
               <ScrollArea className="h-full">
                 <div style={{ padding: "16px 32px 112px" }}>
+                  {openPositions.length > 0 && (
+                    <div className="mb-5 grid grid-cols-1 items-center gap-4 rounded-[12px] border border-[var(--hair-2)] bg-[var(--surface-2)] px-4 py-3.5 lg:grid-cols-[172px_1fr]">
+                      <div className="flex flex-col items-center">
+                        <CategoryDonut
+                          segments={openPositions.map((position) => {
+                            const pnl = computePositionPnl(position)
+                            const mv =
+                              pnl.marketValue ??
+                              (Number(position.costBasisAmount ?? 0) ||
+                                Number(position.quantity || 0) * Number(position.avgCostPrice ?? 0))
+                            return {
+                              id: String(position.id),
+                              label: position.symbol,
+                              value: toDisplay(mv, position.currency) ?? mv,
+                            }
+                          })}
+                          size={148}
+                          centerLabel="持仓分布"
+                          formatValue={(v) => `${baseSymbol}${fmt(v)}`}
+                          onSelect={(seg) => setSelectedId(seg.id)}
+                          usePaletteColors
+                        />
+                      </div>
+                      <div className="min-w-0 lg:border-l lg:border-[var(--hair-2)] lg:pl-4">
+                        <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">
+                          持仓未实现盈亏
+                        </div>
+                        <HorizontalRankBars
+                          items={openPositions.map((position) => {
+                            const pnl = computePositionPnl(position)
+                            const val =
+                              toDisplay(pnl.unrealizedPnl, position.currency) ?? pnl.unrealizedPnl
+                            return {
+                              id: String(position.id),
+                              label: position.symbol,
+                              value: val,
+                              sublabel: position.name ?? INSTRUMENT_LABELS[position.instrumentKind],
+                            }
+                          })}
+                          height={140}
+                          signed
+                          formatValue={(v) => `${v >= 0 ? "+" : "−"}${baseSymbol}${fmt(Math.abs(v))}`}
+                        />
+                      </div>
+                    </div>
+                  )}
                   {[
                     { title: "持仓中", items: openPositions },
                     { title: "已清仓", items: closedPositions },

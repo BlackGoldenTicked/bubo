@@ -40,6 +40,8 @@ import {
 } from "../components/ui/BulkEdit"
 import { useBulkSelection } from "@/lib/useBulkSelection"
 import { AssetTreemap } from "../components/charts/AssetTreemap"
+import { CategoryDonut } from "../components/charts/CategoryDonut"
+import { Segmented } from "@bubo/ui"
 import { AddAssetModal, TYPE_LABEL } from "./AddAssetModal"
 import { DeltaText } from "../components/ui/DeltaText"
 import type { AssetForm } from "./AddAssetModal"
@@ -310,6 +312,7 @@ export function AssetsPage() {
   const [saving, setSaving] = useState(false)
   const [detailAsset, setDetailAsset] = useState<AssetSnapshotSummary | null>(null)
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
+  const [chartView, setChartView] = useState<"treemap" | "donut">("treemap")
   const [showArchived, setShowArchived] = useState(false)
   const [voicePrefilled, setVoicePrefilled] = useState(false)
 
@@ -780,31 +783,52 @@ export function AssetsPage() {
                   ) : (
                     <SectionTitle icon="assets">资产构成</SectionTitle>
                   )}
-                  <Dim style={{ fontSize: 10.5 }}>
-                    {selectedGroup ? (
-                      <span
-                        style={{
-                          fontFamily: "var(--font-mono)",
-                          fontSize: 12,
-                          color: "var(--ink-2)",
-                        }}
-                      >
-                        {baseSymbol}
-                        {fmt(panelTotal)}
-                      </span>
-                    ) : (
-                      "面积 = 占总资产比例"
-                    )}
-                  </Dim>
+                  <div className="flex items-center gap-2">
+                    <Segmented
+                      options={[
+                        { key: "treemap", label: "矩阵" },
+                        { key: "donut", label: "环形" },
+                      ]}
+                      value={chartView}
+                      onChange={(key) => setChartView(key as "treemap" | "donut")}
+                      aria-label="资产图表样式"
+                    />
+                  </div>
                 </div>
-                {/* Treemap */}
+                {/* Treemap or Bklit Donut */}
                 <div style={{ marginTop: 12 }}>
-                  <AssetTreemap
-                    groups={currentTreemapData}
-                    total={panelTotal}
-                    height={220}
-                    symbol={baseSymbol}
-                  />
+                  {chartView === "treemap" ? (
+                    <AssetTreemap
+                      groups={currentTreemapData}
+                      total={panelTotal}
+                      height={220}
+                      symbol={baseSymbol}
+                    />
+                  ) : (
+                    <div className="flex h-[220px] items-center justify-center">
+                      <CategoryDonut
+                        segments={currentTreemapData.map((g) => ({
+                          id: g.name,
+                          label: g.name,
+                          value: g.sum,
+                          color: g.color,
+                        }))}
+                        size={200}
+                        centerLabel={selectedGroup ?? "总资产"}
+                        formatValue={(v) => `${baseSymbol}${fmt(v)}`}
+                        onSelect={(seg) => {
+                          if (selectedGroup) {
+                            const acct = (groups.get(selectedGroup) ?? []).find(
+                              (a) => a.accountName === seg.id,
+                            )
+                            if (acct) setDetailAsset(acct)
+                          } else {
+                            setSelectedGroup(seg.id)
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
                 {/* Legend list */}
                 <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 5 }}>

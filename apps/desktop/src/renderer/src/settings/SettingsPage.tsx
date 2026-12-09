@@ -15,6 +15,7 @@ import { LedgerSection } from "./LedgerSection"
 import { AiVoiceSection } from "./AiVoiceSection"
 import { ShortcutSection } from "./ShortcutSection"
 import { AppearanceSection } from "./AppearanceSection"
+import { ChartAppearanceSection } from "./ChartAppearanceSection"
 import { LinkRow, Row, SettingsGroup, Toggle } from "./components"
 import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
@@ -131,6 +132,7 @@ export function SettingsPage() {
       <ScrollArea className="h-full flex-1 min-h-0">
         <div className="mx-auto w-[540px] pb-[60px]">
           <AppearanceSection />
+          <ChartAppearanceSection />
 
           {/* 显示偏好 */}
           <SettingsGroup title="显示偏好" icon="eye">

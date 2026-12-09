@@ -29,6 +29,8 @@ import { addDays, localDateKey } from "@/lib/dates"
 import { useMoney } from "@/lib/useMoney"
 import { LoanScheduleBar } from "./LoanScheduleBar"
 import { buildLoanSchedule } from "./loanSchedule"
+import { ProgressRings } from "../components/charts/ProgressRings"
+import { HorizontalRankBars } from "../components/charts/HorizontalRankBars"
 import { FormField } from "../components/ui/FormField"
 import { DateInput } from "../components/ui/DateInput"
 import { CurrencySelect } from "../components/ui/CurrencySelect"
@@ -505,6 +507,41 @@ export function LoansPage() {
             />
           )}
           <QueryState query={loansQuery} skeletonRows={5}>
+            {loans.length > 0 && (
+              <div className="grid grid-cols-1 gap-5 rounded-[12px] border border-[var(--hair-2)] bg-[var(--surface-2)] px-5 py-4 md:grid-cols-2">
+                <div className="min-w-0">
+                  <div className="mb-2 text-[11px] font-medium text-[var(--ink-3)]">
+                    还款进度环 · 按期数
+                  </div>
+                  <ProgressRings
+                    items={loans.map((loan) => ({
+                      id: String(loan.id),
+                      label: loan.name,
+                      value: loan.paid,
+                      maxValue: loan.termTotal,
+                    }))}
+                    size={136}
+                    defaultLabel="平均已还"
+                    formatSummary={(item) => `${Math.round(item.value)}/${Math.round(item.maxValue)}期`}
+                  />
+                </div>
+                <div className="min-w-0 md:border-l md:border-[var(--hair-2)] md:pl-5">
+                  <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">
+                    剩余本金对比
+                  </div>
+                  <HorizontalRankBars
+                    items={loans.map((loan) => ({
+                      id: String(loan.id),
+                      label: loan.name,
+                      value: toDisplay(loan.remain, loan.cur) ?? loan.remain,
+                      sublabel: `月供 ${currencySymbol(loan.cur)}${fmt(loan.monthly)}`,
+                    }))}
+                    height={140}
+                    formatValue={(v) => `${baseSymbol}${fmt(v)}`}
+                  />
+                </div>
+              </div>
+            )}
             {loans.map((l) => {
               const pct = (l.paid / l.termTotal) * 100
               const yrsLeft = (l.termLeft / 12).toFixed(1)

@@ -19,6 +19,9 @@ import { AddBudgetModal } from "./AddBudgetModal"
 import type { BudgetForm } from "./AddBudgetModal"
 import { invalidateBudgetQueries } from "./invalidateBudgetQueries"
 import { useBudgetRolloverPrompt } from "./useBudgetRolloverPrompt"
+import { MetricGauge } from "../components/charts/MetricGauge"
+import { ProgressRings } from "../components/charts/ProgressRings"
+import { HorizontalRankBars } from "../components/charts/HorizontalRankBars"
 
 function Bar({ pct, color, h }: { pct: number; color: string; h: number }) {
   return (
@@ -213,6 +216,51 @@ export function BudgetPage() {
           </Button>
         </div>
       </div>
+
+      {/* Bklit budget visualization strip */}
+      {budgets.length > 0 && (
+        <div className="mt-5 grid grid-cols-1 items-center gap-5 rounded-[12px] border border-[var(--hair-2)] bg-[var(--surface-2)] px-5 py-4 lg:grid-cols-[148px_1.15fr_1fr]">
+          <div className="flex flex-col items-center justify-center">
+            <MetricGauge
+              percent={pctTotal}
+              label={pctTotal > 100 ? "已超支" : "总消耗"}
+              tone={pctTotal > 100 ? "negative" : pctTotal > 80 ? "primary" : "positive"}
+              size={116}
+            />
+          </div>
+          <div className="min-w-0 lg:border-l lg:border-[var(--hair-2)] lg:pl-5">
+            <div className="mb-2 text-[11px] font-medium text-[var(--ink-3)]">
+              分类进度环 · 前 {Math.min(budgets.length, 5)} 项
+            </div>
+            <ProgressRings
+              items={budgets.map((b) => ({
+                id: String(b.id),
+                label: b.name,
+                value: b.spent,
+                maxValue: b.limit,
+                color: b.color,
+              }))}
+              size={136}
+              defaultLabel="均消耗"
+            />
+          </div>
+          <div className="min-w-0 lg:border-l lg:border-[var(--hair-2)] lg:pl-5">
+            <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">
+              分类实际支出对比
+            </div>
+            <HorizontalRankBars
+              items={budgets.map((b) => ({
+                id: String(b.id),
+                label: b.name,
+                value: b.spent,
+                sublabel: `预算 ¥${fmt(b.limit)}`,
+              }))}
+              height={138}
+              formatValue={(v) => `¥${fmt(v)}`}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Budget rows */}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 14 }}>

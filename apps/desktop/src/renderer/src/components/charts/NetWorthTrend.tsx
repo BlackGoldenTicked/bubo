@@ -1,76 +1,75 @@
 /**
- * @purpose Render the net worth trend finance chart component.
- * @role    Reusable renderer chart used by dashboard or feature pages.
- * @deps    React charting primitives, formatted finance data, and CSS tokens.
+ * @purpose Render the net worth trend finance chart component using Bklit UI.
+ * @role    Reusable renderer chart used by dashboard overview and summary cards.
+ * @deps    Bklit AreaChart, Area, Grid, ChartTooltip, chartTheme, and money formatters.
  * @gotcha  Charts must preserve the distinction between cashflow, snapshots, and forecasts.
  */
 
-import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts"
+import { useMemo } from "react"
 import { useCurrencyMoney } from "@/lib/useMoney"
+import { useChartTheme } from "@/lib/chartTheme"
+import { AreaChart } from "./bklit/area-chart"
+import { Area } from "./bklit/area"
+import { Grid } from "./bklit/grid"
+import { ChartTooltip } from "./bklit/tooltip/chart-tooltip"
 
 interface Props {
   data: number[]
   height?: number
 }
 
-function ChartTooltip({ active, payload }: { active?: boolean; payload?: { value: number }[] }) {
+export function NetWorthTrend({ data, height = 84 }: Props) {
   const fmtc = useCurrencyMoney()
-  if (!active || !payload?.length) return null
-  const v = payload[0].value
-  return (
-    <div
-      style={{
-        background: "var(--surface-1)",
-        border: "1px solid var(--hair-2)",
-        borderRadius: 8,
-        padding: "5px 10px",
-        boxShadow: "var(--popover-shadow)",
-        fontSize: 12,
-        fontFamily: "'IBM Plex Mono', monospace",
-        color: "var(--ink)",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {fmtc(v)}
-    </div>
-  )
-}
+  const theme = useChartTheme()
 
-export function NetWorthTrend({ data, height = 78 }: Props) {
-  const chartData = data.map((v, i) => ({ i, v }))
+  const chartData = useMemo(() => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const count = data.length
+    return data.map((value, index) => {
+      const date = new Date(today)
+      date.setDate(today.getDate() - (count - 1 - index))
+      const label =
+        index === count - 1 ? "今天" : `${date.getMonth() + 1}/${date.getDate()}`
+      return { date, value, label }
+    })
+  }, [data])
+
+  if (chartData.length === 0) {
+    return <div style={{ height }} />
+  }
 
   return (
-    <div style={{ position: "relative", height }}>
-      <ResponsiveContainer width="100%" height={height}>
-        <AreaChart
-          data={chartData}
-          margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
-          style={{ outline: "none" }}
-        >
-          <defs>
-            <linearGradient id="nwt-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.18} />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <Tooltip
-            content={<ChartTooltip />}
-            cursor={{ stroke: "var(--hair-2)", strokeWidth: 1 }}
-          />
-          <Area
-            type="monotone"
-            dataKey="v"
-            stroke="var(--accent)"
-            strokeWidth={2.2}
-            fill="url(#nwt-fill)"
-            dot={false}
-            activeDot={{ r: 3.5, fill: "var(--accent)", stroke: "none" }}
-            isAnimationActive
-            animationDuration={800}
-            animationEasing="ease-out"
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="bklit-chart-surface relative w-full" style={{ height }}>
+      <AreaChart
+        data={chartData}
+        xDataKey="date"
+        aspectRatio=""
+        margin={{ top: 6, right: 2, bottom: 2, left: 2 }}
+        animationDuration={theme.animationDuration}
+        className="h-full w-full"
+      >
+        {theme.showGrid && <Grid horizontal vertical={false} numTicksRows={2} />}
+        <Area
+          dataKey="value"
+          fill="var(--chart-1)"
+          stroke="var(--chart-1)"
+          strokeWidth={theme.strokeWidth}
+          fillOpacity={theme.areaFillOpacity}
+          fadeEdges={theme.style === "rich"}
+        />
+        <ChartTooltip
+          showDatePill={false}
+          content={({ point }) => (
+            <div className="whitespace-nowrap px-2.5 py-1.5">
+              <div className="text-[10px] text-[var(--ink-4)]">{String(point.label ?? "")}</div>
+              <div className="font-['IBM_Plex_Mono'] text-[12px] font-semibold text-[var(--ink)]">
+                {fmtc(Number(point.value ?? 0))}
+              </div>
+            </div>
+          )}
+        />
+      </AreaChart>
     </div>
   )
 }

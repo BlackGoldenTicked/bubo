@@ -10,7 +10,12 @@ import { Button, Drawer } from "@heroui/react"
 import { useQuery } from "@tanstack/react-query"
 import type { AssetSnapshotSummary } from "@bubo/shared/contracts"
 import { currencySymbol } from "@bubo/shared"
-import { AreaChart, Area, XAxis, ResponsiveContainer, Tooltip } from "recharts"
+import { AreaChart } from "../components/charts/bklit/area-chart"
+import { Area } from "../components/charts/bklit/area"
+import { Grid } from "../components/charts/bklit/grid"
+import { XAxis } from "../components/charts/bklit/x-axis"
+import { ChartTooltip } from "../components/charts/bklit/tooltip/chart-tooltip"
+import { useChartTheme } from "@/lib/chartTheme"
 import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
 import { useMoney } from "@/lib/useMoney"
@@ -93,35 +98,6 @@ function HistoryRow({
   )
 }
 
-function ChartTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean
-  payload?: { value: number; payload: { date: string } }[]
-}) {
-  const fmt = useMoney()
-  if (!active || !payload?.length) return null
-  return (
-    <div
-      style={{
-        background: "var(--surface-1)",
-        border: "1px solid var(--hair-2)",
-        borderRadius: 6,
-        padding: "5px 10px",
-        boxShadow: "var(--popover-shadow)",
-      }}
-    >
-      <div style={{ fontSize: 10, color: "var(--ink-4)", marginBottom: 2 }}>
-        {payload[0].payload.date}
-      </div>
-      <div style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--ink)" }}>
-        {fmt(payload[0].value)}
-      </div>
-    </div>
-  )
-}
-
 const PREVIEW_COUNT = 3
 
 interface Props {
@@ -133,6 +109,7 @@ interface Props {
 
 export function AssetDetailPanel({ asset, onBack, onEdit, onDelete }: Props) {
   const fmt = useMoney()
+  const chartTheme = useChartTheme()
   const confirm = useConfirm()
   const [showHistory, setShowHistory] = useState(false)
   const historyQuery = useQuery(
@@ -161,7 +138,19 @@ export function AssetDetailPanel({ asset, onBack, onEdit, onDelete }: Props) {
   const lastChange = prevEntry ? history[history.length - 1].value - prevEntry.value : 0
   const symbol = currencySymbol(asset.valueCurrency)
 
-  const chartData = history.map((h) => ({ date: h.date, value: h.value }))
+  const chartData = useMemo(
+    () =>
+      history.map((h, index) => {
+        const [m, d] = h.date.split("-").map(Number)
+        return {
+          date: new Date(2026, (m || 1) - 1, d || index + 1),
+          dateLabel: h.date,
+          value: h.value,
+        }
+      }),
+    [history],
+  )
+  const chartLabels = useMemo(() => chartData.map((row) => row.dateLabel), [chartData])
   const tableRows = [...history].reverse()
   const previewRows = tableRows.slice(0, PREVIEW_COUNT)
   const nameParts = asset.accountName.split(/\s*·\s*/)
@@ -281,43 +270,40 @@ export function AssetDetailPanel({ asset, onBack, onEdit, onDelete }: Props) {
       </div>
 
       {/* Area chart */}
-      <div style={{ outline: "none" }}>
-        <ResponsiveContainer width="100%" height={100}>
-          <AreaChart
-            data={chartData}
-            margin={{ top: 4, right: 2, bottom: 0, left: 2 }}
-            style={{ outline: "none" }}
-            tabIndex={-1}
-          >
-            <defs>
-              <linearGradient id={`fill-${asset.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.18} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis
-              dataKey="date"
-              tick={{ fontSize: 9, fill: "var(--ink-4)" }}
-              axisLine={false}
-              tickLine={false}
-              interval="preserveStartEnd"
-            />
-            <Tooltip
-              content={<ChartTooltip />}
-              cursor={{ stroke: "var(--hair-2)", strokeWidth: 1 }}
-            />
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke="var(--accent)"
-              strokeWidth={1.5}
-              fill={`url(#fill-${asset.id})`}
-              dot={false}
-              activeDot={{ r: 4, fill: "var(--accent)", strokeWidth: 0 }}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+      <div className="bklit-chart-surface h-[112px] w-full">
+        <AreaChart
+          data={chartData}
+          xDataKey="date"
+          aspectRatio=""
+          margin={{ top: 8, right: 6, bottom: 24, left: 6 }}
+          animationDuration={chartTheme.animationDuration}
+          className="h-full w-full"
+        >
+          {chartTheme.showGrid && <Grid horizontal vertical={false} numTicksRows={2} />}
+          <Area
+            dataKey="value"
+            fill={isLiability ? "var(--chart-negative)" : "var(--chart-1)"}
+            stroke={isLiability ? "var(--chart-negative)" : "var(--chart-1)"}
+            strokeWidth={chartTheme.strokeWidth}
+            fillOpacity={chartTheme.areaFillOpacity}
+            fadeEdges={chartTheme.style === "rich"}
+          />
+          <XAxis labels={chartLabels} numTicks={Math.min(chartLabels.length, 4)} />
+          <ChartTooltip
+            showDatePill={false}
+            content={({ point }) => (
+              <div className="whitespace-nowrap px-2.5 py-1.5">
+                <div className="text-[10px] text-[var(--ink-4)]">
+                  {String(point.dateLabel ?? "")}
+                </div>
+                <div className="font-['IBM_Plex_Mono'] text-[12px] font-semibold text-[var(--ink)]">
+                  {symbol}
+                  {fmt(Number(point.value ?? 0))}
+                </div>
+              </div>
+            )}
+          />
+        </AreaChart>
       </div>
 
       {/* History table — preview rows */}
