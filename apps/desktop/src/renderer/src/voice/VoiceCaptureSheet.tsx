@@ -26,8 +26,7 @@ import {
   queueVoiceIntents,
 } from "@/lib/voice/intentHandoff"
 import { useVoiceIntentQueue } from "@/lib/voice/useVoiceIntent"
-import { SAVE_GLOW_DIALOG_MS } from "@/lib/saveGlow"
-import { DialogSaveGlow } from "../components/layout/SaveGlow"
+import { ParticleDissolve } from "../components/layout/ParticleDissolve"
 import { VoiceBatchReview } from "./VoiceBatchReview"
 
 type Phase = "idle" | "recording" | "working" | "review" | "done" | "error"
@@ -102,7 +101,6 @@ export function VoiceCaptureSheet() {
   const [log, setLog] = useState<LogLine[]>([])
   const [text, setText] = useState("")
   const [celebrating, setCelebrating] = useState(false)
-  const [glowMs, setGlowMs] = useState(SAVE_GLOW_DIALOG_MS)
   const supported = VoiceRecorder.isSupported()
 
   const append = useCallback((line: string, tone: LogLine["tone"] = "info") => {
@@ -297,6 +295,12 @@ export function VoiceCaptureSheet() {
     if (phase === "idle" && queue.length > 0) setPhase("review")
   }, [open, phase, queue.length])
 
+  // A fresh open must not inherit the previous run's dissolve state; keep it true while the
+  // dialog is closing so the dissolved panel never flashes back during HeroUI's exit transition.
+  useEffect(() => {
+    if (open) setCelebrating(false)
+  }, [open])
+
   // Reset on close (this also cancels a live recording and clears the paste box).
   useEffect(() => {
     if (open) return
@@ -338,28 +342,15 @@ export function VoiceCaptureSheet() {
     [append, navigate, setOpen],
   )
 
-  /** Celebrate inside this window, then close: the light belongs to the surface that saved. */
+  /** Dissolve this window once the last batch lands: the feedback belongs to the surface that saved. */
   const handleBatchSaved = useCallback(
     (saved: number, remaining: number) => {
       append(`已保存 ${saved} 笔流水`, "ok")
       if (remaining > 0) return
-      setGlowMs(SAVE_GLOW_DIALOG_MS)
       setCelebrating(true)
     },
-    [append, setOpen],
+    [append],
   )
-
-  // The shader reports its measured duration, so a wide batch window stays open longer than a
-  // narrow form and the sweep is never cut in half.
-  useEffect(() => {
-    if (!celebrating) return
-    const timer = window.setTimeout(() => {
-      setCelebrating(false)
-      setPhase("done")
-      setOpen(false)
-    }, glowMs)
-    return () => window.clearTimeout(timer)
-  }, [celebrating, glowMs, setOpen])
 
   const skipAll = useCallback(() => {
     const count = queue.length
@@ -370,7 +361,9 @@ export function VoiceCaptureSheet() {
 
   const isRecording = phase === "recording"
   const isBusy = phase === "working"
-  const reviewing = phase === "review" && queue.length > 0
+  // Saved cards leave the queue right away, so the review surface must not depend on the queue
+  // length: it stays mounted with its own drafts until the sheet closes.
+  const reviewing = phase === "review"
   const actionLabel = isRecording ? "停止并识别" : isBusy ? "处理中…" : "开始说话"
 
   const toneClass: Record<LogLine["tone"], string> = {
@@ -517,7 +510,14 @@ export function VoiceCaptureSheet() {
               关闭
             </Button>
           </Modal.Footer>
-          {celebrating && <DialogSaveGlow onStart={setGlowMs} />}
+          {celebrating && (
+            <ParticleDissolve
+              onDone={() => {
+                setPhase("done")
+                setOpen(false)
+              }}
+            />
+          )}
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

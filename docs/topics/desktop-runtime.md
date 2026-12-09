@@ -107,6 +107,8 @@ The socket is only a refresh hint. Do not use it for writes or direct renderer d
   them.
 - Sidecar stdout is the NDJSON protocol. All diagnostics, including local socket startup
   messages, must go to stderr or be suppressed.
-- Updates are signed: `tauri.conf.json` carries only the public key, CI holds the encrypted
-  private key, and every release publishes signed artifacts plus a `latest.json`. See
+- Updates are meant to be signed: `tauri.conf.json` carries only the public key, and the
+  signed pipeline would require the encrypted private key in CI. Current CI releases are
+  ad-hoc signed, ship no updater artifacts, and rely on manual downloads
+  ([ADR 0031](../decisions/0031-unsigned-macos-first-release-builds.md)). See
   [desktop build](desktop-build.md#release) for the release-side rules.

@@ -27,6 +27,12 @@ type AppUpdateProgress =
   | { event: "progress"; chunkLength: number }
   | { event: "finished" }
 
+/** Bundled app-icon gallery: `current` is null while the bundle icon is in use. */
+type AppIconGallery = {
+  current: string | null
+  icons: { id: string; thumb: string }[]
+}
+
 declare global {
   interface Window {
     bubo: {
@@ -56,6 +62,10 @@ declare global {
       openQuickCapture: () => Promise<void>
       hideQuickCapture: () => Promise<void>
       showMainWindow: () => Promise<void>
+      /** Bundled app-icon choices plus the one currently on the Dock. */
+      appIcons: () => Promise<AppIconGallery>
+      /** Swap the running app icon; null restores the icon declared by the bundle. */
+      setAppIcon: (id: string | null) => Promise<void>
     }
   }
 }

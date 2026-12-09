@@ -1301,6 +1301,144 @@
 }
 
 /* ---------------------------------------------------------------------
+   Wallet sleeve — the 卡包 view. One frosted pocket per bank: the cards'
+   tops peek over the rim, and opening the sleeve fans them out of it.
+   Geometry (top / transform / z) is set per card by the app; this owns the
+   glass, the rim lines, and the spring, so no layout is re-derived here.
+   The stage is column-flex with the sleeve pinned to its foot: the fan
+   space above it is already reserved, so opening never shifts the rail.
+   --------------------------------------------------------------------- */
+.bubo-wallet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The stage grows by the fan's total rise, so it has to travel with the cards rather than jump
+     a frame ahead of them. */
+  transition: height 480ms var(--ease-spring);
+}
+.bubo-wallet__sleeve {
+  position: relative;
+  margin-top: auto;
+}
+.bubo-wallet__card {
+  position: absolute;
+  left: 50%;
+  transform-origin: 50% 80%;
+  transition:
+    transform 480ms var(--ease-spring) var(--wallet-delay, 0ms),
+    box-shadow 220ms var(--ease-out);
+  will-change: transform;
+}
+/* A highlighted card must answer the pointer, not a 40-series stagger: drop both the long spring
+   and the per-card delay while the sleeve is open. */
+.bubo-wallet__card[data-hover="true"] {
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+  transition-delay: 0ms;
+}
+/* One pointer surface for the whole open fan. The cards overlap by construction, so per-card hit
+   testing always resolves to the topmost one; geometry in `cards/walletFan.ts` decides instead. */
+.bubo-wallet__fan-hit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 19;
+  cursor: pointer;
+}
+/* Name of the card a press would select. Sits inside the face so it never changes the fan. */
+.bubo-wallet__label {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 1px 3px rgba(16, 24, 20, 0.18);
+  pointer-events: none;
+}
+/* Frosted pocket. Mixed from --surface and the hairline scale so both themes keep a glass
+   that reads as glass: white haze over a scan in light mode, smoked glass in dark. */
+.bubo-wallet__pocket {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  box-sizing: border-box;
+  width: 100%;
+  height: 96px;
+  padding: 0 0.7rem 0.6rem;
+  border: 0;
+  border-radius: 12px 12px 14px 14px;
+  color: var(--ink);
+  text-align: left;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 62%, transparent) 0%,
+    color-mix(in srgb, var(--surface) 42%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    /* Shade under the rim: the cards keep sliding in beneath the glass. */ inset 0 9px 12px -10px
+      rgba(16, 24, 20, 0.4),
+    inset 0 -1px 0 var(--hair-2),
+    0 -1px 0 var(--hair-2),
+    0 10px 20px -14px rgba(16, 24, 20, 0.45);
+  transform-origin: 50% 100%;
+  transition: transform 520ms var(--ease-spring);
+  cursor: pointer;
+}
+/* Opening folds the pocket front down, the way a real sleeve falls away from the cards. */
+.bubo-wallet[data-open="true"] .bubo-wallet__pocket {
+  transform: perspective(600px) rotateX(-10deg) translateY(4px);
+}
+.bubo-wallet__pocket:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.bubo-wallet__mark {
+  position: relative;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  transition: transform 420ms var(--ease-spring);
+}
+.bubo-wallet__mark::before,
+.bubo-wallet__mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.55rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--surface);
+  transform: translate(-50%, -50%);
+}
+.bubo-wallet__mark::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+/* The plus becomes a close mark once the sleeve is open. */
+.bubo-wallet[data-open="true"] .bubo-wallet__mark {
+  transform: rotate(45deg);
+}
+
+/* ---------------------------------------------------------------------
    Save glow — the "record landed" feedback for a successful save. A curved
    multi-hue crest sweeps the whole window from the bottom edge to above the
    top, a soft bloom trails it, and a colour vignette lingers on the edges.
@@ -1334,46 +1472,6 @@
   z-index: 200;
   overflow: hidden;
   pointer-events: none;
-}
-
-/* Same light, clipped to the dialog that owns the save: the form celebrates,
-   then closes. Radius is inherited so the wave never spills past the corners. */
-.bubo-save-glow--dialog {
-  --glow-wave-w: 240%;
-  --glow-wave-h: 180%;
-  --glow-wave-bottom: -170%;
-  --glow-wave-mid: -118%;
-  --glow-wave-end: -214%;
-  --glow-bloom-w: 180%;
-  --glow-bloom-h: 110%;
-  --glow-bloom-bottom: -62%;
-  --glow-bloom-mid: -36%;
-  --glow-bloom-end: -68%;
-  --glow-flare-w: 170%;
-  --glow-flare-h: 40%;
-  --glow-flare-bottom: -14%;
-  --glow-flare-end: -136%;
-  --glow-blur: 16px;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-}
-
-.bubo-save-glow--dialog .bubo-save-glow__wave {
-  animation-duration: 2900ms;
-}
-
-.bubo-save-glow--dialog .bubo-save-glow__bloom {
-  animation-duration: 2600ms;
-}
-
-.bubo-save-glow--dialog .bubo-save-glow__flare {
-  animation-duration: 2700ms;
-}
-
-.bubo-save-glow--dialog .bubo-save-glow__wash {
-  animation-duration: 3000ms;
 }
 
 /* The wavefront itself: an oversized rounded sheet whose crest crosses the
@@ -1516,6 +1614,32 @@
   }
 }
 
+/* =====================================================================
+   Particle dissolve — the dialog that saved hands itself to a canvas
+   ===================================================================== */
+
+/* The host keeps its layout (children are only made invisible) so the particle field can keep
+   using the geometry it was measured from, while its own plate goes transparent: the particles
+   are what remains of the window, so no rounded rectangle may be left behind them. */
+.bubo-dissolve {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.bubo-dissolve > *:not([data-dissolve-layer]) {
+  visibility: hidden;
+}
+
+/* The dialog clips its own overflow, so the field is reparented onto the body and pinned to the
+   dialog's box: only then can the sand keep falling past the frame instead of being cut at the
+   edge. Geometry is written inline from the measured rect; the class only fixes how it paints. */
+.bubo-dissolve__canvas {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bubo-btn,
   .bubo-field,
@@ -1536,6 +1660,10 @@
   .bubo-busy-dot,
   .bubo-flipcard__inner,
   .bubo-pile__layer,
+  .bubo-wallet,
+  .bubo-wallet__card,
+  .bubo-wallet__pocket,
+  .bubo-wallet__mark,
   .bubo-save-glow__wave,
   .bubo-save-glow__bloom,
   .bubo-save-glow__flare,

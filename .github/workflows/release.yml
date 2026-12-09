@@ -1,6 +1,11 @@
 name: Release
 
-# Builds Tauri installers and uploads them to a published GitHub Release whenever a v* tag is pushed.
+# 推 v* 标签（或在 Actions 里手动指定标签）即在 macOS 上构建安装包并上传到对应 Release。
+# 产物：arm64 / x64 各一份 .dmg 与 .app.zip，外加 SHA256 校验文件。
+# 不依赖任何签名密钥：macOS 用 tauri.conf.json 里的 ad-hoc 签名（signingIdentity: "-"），
+# 也不生成 updater 产物，因此不需要 TAURI_SIGNING_PRIVATE_KEY。
+# 需要 Apple 公证或自动更新时，再补 APPLE_* / TAURI_SIGNING_* secrets 并去掉 createUpdaterArtifacts 覆盖。
+
 on:
   push:
     tags:
@@ -8,20 +13,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build, for example v0.1.13"
+        description: "要构建的发布标签，例如 v0.1.17"
         required: true
         type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   create-release:
+    name: Create release
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
-      - name: Create published GitHub Release
+      - name: Ensure published GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -29,49 +39,47 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           else
-            VERSION="${RELEASE_TAG#v}"
             gh release create "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "bubo $VERSION" \
+              --title "bubo ${RELEASE_TAG#v}" \
               --generate-notes \
               --latest
           fi
 
-  release:
+  macos:
+    name: macOS ${{ matrix.arch }}
     needs: create-release
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            # The updater archive is generated from the app bundle; dmg alone
-            # only produces the manual installer and leaves latest.json without macOS.
-            bundles: app,dmg
-            asset_pattern: bubo-[version]-arm64[ext]
-          - os: windows-latest
-            bundles: nsis
-            asset_pattern: bubo-[version]-x64[setup][ext]
-    runs-on: ${{ matrix.os }}
+          # macos-latest 是 arm64，macos-15-intel 是唯一仍提供的 x86_64 镜像。
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
-      - name: Checkout
+      - name: Checkout release tag
         uses: actions/checkout@v4
         with:
           ref: ${{ env.RELEASE_TAG }}
 
-      - name: Setup pnpm
+      - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 10.12.1
 
-      - name: Setup Node
+      - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
-      - name: Setup Rust
+      - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust build
@@ -82,152 +90,89 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Require updater signing key
+      - name: Verify tag matches app version
         shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
-            echo "Missing TAURI_SIGNING_PRIVATE_KEY or TAURI_SIGNING_PRIVATE_KEY_PASSWORD." >&2
+          expected="${RELEASE_TAG#v}"
+          actual="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
+          if [ "$expected" != "$actual" ]; then
+            echo "Tag $RELEASE_TAG does not match app version $actual in tauri.conf.json." >&2
             exit 1
           fi
 
-      - name: Configure Apple signing and notarization
-        if: runner.os == 'macOS'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      - name: Build macOS bundle
+        shell: bash
         run: |
           set -euo pipefail
-          for required_name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8; do
-            if [ -z "${!required_name}" ]; then
-              echo "Missing required macOS release secret: $required_name" >&2
-              exit 1
-            fi
+          # beforeBuildCommand 会先构建 renderer 与 sidecar，这里只负责 Rust 外壳与 .app 打包。
+          # 只打 app：dmg 在下一步用 hdiutil 直接生成，避免 tauri 的 bundle_dmg.sh 依赖
+          # Finder/AppleScript，在无 GUI 会话或受限环境里整条流水线一起失败。
+          pnpm -F desktop exec tauri build \
+            --bundles app \
+            --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Verify bundle architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.arch }}" = "arm64" ]; then want=arm64; else want=x86_64; fi
+          for bin in bubo bubo-sidecar; do
+            path="apps/desktop/src-tauri/target/release/bundle/macos/bubo.app/Contents/MacOS/$bin"
+            archs="$(lipo -archs "$path")"
+            echo "$bin: $archs"
+            case " $archs " in
+              *" $want "*) ;;
+              *) echo "Expected $want in $path, found $archs" >&2; exit 1 ;;
+            esac
           done
 
-          CERTIFICATE_PATH="$RUNNER_TEMP/bubo-certificate.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/bubo-build.keychain-db"
-          KEYCHAIN_PASSWORD="bubo-ci-keychain"
-          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERTIFICATE_PATH"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-          SIGNING_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -n 's/.*"\([^"]*\)".*/\1/p' | head -1)"
-          if [ -z "$SIGNING_IDENTITY" ]; then
-            echo "No code-signing identity found after importing APPLE_CERTIFICATE" >&2
-            exit 1
-          fi
-          echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
-
-          KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
-          printf '%s' "$APPLE_API_KEY_P8" > "$KEY_PATH"
-          echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-
-      - name: Build and upload Tauri installer
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_PATH: ${{ env.APPLE_API_KEY_PATH }}
-          APPLE_SIGNING_IDENTITY: ${{ env.APPLE_SIGNING_IDENTITY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          tauriScript: pnpm tauri
-          tagName: ${{ env.RELEASE_TAG }}
-          releaseName: bubo ${{ env.RELEASE_TAG }}
-          releaseDraft: false
-          uploadUpdaterJson: true
-          uploadUpdaterSignatures: true
-          updaterJsonPreferNsis: true
-          releaseAssetNamePattern: ${{ matrix.asset_pattern }}
-          args: --bundles ${{ matrix.bundles }}
-
-  normalize-updater-json:
-    name: Normalize and validate updater metadata
-    needs: release
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-    steps:
-      - name: Checkout updater public key
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.RELEASE_TAG }}
-
-      - name: Replace API asset URLs and require supported platforms
+      - name: Collect release assets
         shell: bash
         run: |
           set -euo pipefail
-          updater_dir="$RUNNER_TEMP/bubo-updater"
-          mkdir -p "$updater_dir"
-          gh release download "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern latest.json \
-            --dir "$updater_dir" \
-            --clobber
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
-            > "$updater_dir/release.json"
+          version="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
+          arch="${{ matrix.arch }}"
+          app="apps/desktop/src-tauri/target/release/bundle/macos/bubo.app"
+          out="release-assets"
+          staging="$RUNNER_TEMP/bubo-dmg-stage"
+          rm -rf "$out" "$staging"
+          mkdir -p "$out" "$staging"
+          if [ ! -d "$app" ]; then
+            echo "No app bundle at $app" >&2
+            exit 1
+          fi
 
-          UPDATER_DIR="$updater_dir" node <<'NODE'
-          const fs = require("node:fs")
-          const path = require("node:path")
+          # 拖放式安装布局：bubo.app + /Applications 软链，纯 hdiutil 打包。
+          ditto "$app" "$staging/bubo.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname "bubo $version" -srcfolder "$staging" -ov -format UDZO -quiet \
+            "$out/bubo-$version-$arch.dmg"
 
-          const updaterDir = process.env.UPDATER_DIR
-          const latestPath = path.join(updaterDir, "latest.json")
-          const latest = JSON.parse(fs.readFileSync(latestPath, "utf8"))
-          const release = JSON.parse(fs.readFileSync(path.join(updaterDir, "release.json"), "utf8"))
-          const tauriConfig = JSON.parse(
-            fs.readFileSync("apps/desktop/src-tauri/tauri.conf.json", "utf8"),
-          )
-          const assetsById = new Map(
-            release.assets.map((asset) => [String(asset.id), asset.browser_download_url]),
-          )
-          const minisignKeyId = (encodedEnvelope) => {
-            const envelope = Buffer.from(encodedEnvelope, "base64").toString("utf8").trim()
-            const payload = envelope.split(/\r?\n/)[1]
-            const raw = payload ? Buffer.from(payload, "base64") : Buffer.alloc(0)
-            if (raw.length < 10) throw new Error("Invalid minisign envelope")
-            return raw.subarray(2, 10).toString("hex")
-          }
-          const expectedKeyId = minisignKeyId(tauriConfig.plugins.updater.pubkey)
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$out/bubo-$version-$arch.app.zip"
 
-          for (const [platform, entry] of Object.entries(latest.platforms ?? {})) {
-            const assetId = entry.url.match(/\/releases\/assets\/(\d+)$/)?.[1]
-            if (assetId) {
-              const directUrl = assetsById.get(assetId)
-              if (!directUrl) throw new Error(`Updater asset ${assetId} for ${platform} was not found`)
-              entry.url = directUrl
-            } else if (!entry.url.includes("/releases/download/")) {
-              throw new Error(`Unsupported updater URL for ${platform}: ${entry.url}`)
-            }
-          }
+          ( cd "$out" && shasum -a 256 ./* > "SHA256SUMS-macos-$arch.txt" && cat "SHA256SUMS-macos-$arch.txt" )
+          ls -lh "$out"
 
-          for (const platform of ["darwin-aarch64", "windows-x86_64"]) {
-            const entry = latest.platforms?.[platform]
-            if (!entry?.signature || !entry?.url) {
-              throw new Error(`latest.json is missing ${platform} updater metadata`)
-            }
-            if (minisignKeyId(entry.signature) !== expectedKeyId) {
-              throw new Error(`latest.json ${platform} signature uses a different updater key`)
-            }
-          }
-
-          fs.writeFileSync(latestPath, `${JSON.stringify(latest, null, 2)}\n`)
-          NODE
-
-          gh release upload "$RELEASE_TAG" "$updater_dir/latest.json" \
+      - name: Upload assets to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
+
+      - name: Summarize
+        shell: bash
+        run: |
+          {
+            echo "### macOS ${{ matrix.arch }}"
+            echo
+            echo "| 产物 | 大小 |"
+            echo "| --- | --- |"
+            for file in release-assets/*; do
+              echo "| \`$(basename "$file")\` | $(du -h "$file" | cut -f1) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

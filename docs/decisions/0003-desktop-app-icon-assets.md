@@ -35,3 +35,22 @@ assets. Updating the app icon requires regenerating the iconset PNGs,
 - `sips -g pixelWidth -g pixelHeight apps/desktop/resources/icons/bubo.icns`
 - `iconutil -c iconset apps/desktop/resources/icons/bubo.icns -o /tmp/bubo-icon-verify.iconset`
 - the 1024px PNG keeps the rounded tile close to the 78% geometric canvas ratio
+
+## Amendment 2026-11-21
+
+The mark changed from the three offset plates to a dark rounded tile holding a
+glowing plush creature, and the tile now sits at 824px of the 1024px canvas
+(about 80%), which is the macOS bundled-icon template ratio. Source artwork
+arrives as an opaque JPEG, so each derived asset must be cut out with an
+anti-aliased rounded-rect alpha mask; losing the alpha channel puts black
+squares behind the rounded corners in the Dock.
+
+Candidate artwork that is not shipped lives in
+`apps/desktop/resources/app-icons/` as 512px PNGs plus 128px thumbnails, keyed with the same
+canvas and mask, and is selected at runtime from 设置 → 外观. The swap writes two places:
+`NSApplication.setApplicationIconImage` for the running process, and
+`NSWorkspace.setIcon(_:forFile:)` onto the `.app` so the choice survives a quit and shows in
+Finder and Launchpad. The bundle write adds Finder's `Icon\r` marker inside the app, which makes
+`codesign -v` report detritus; launches keep working and an update re-bakes the icon on the next
+launch. Persisting through `CFBundleAlternateIcons` was rejected: it needs one `.icns` per option
+in `Info.plist` and still does not change the icon of a non-running app.

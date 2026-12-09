@@ -13,6 +13,14 @@ import { Controller, useForm } from "react-hook-form"
 import { ScrollArea } from "../components/ui/ScrollArea"
 import { EmptyState } from "../components/ui/EmptyState"
 import { QueryState } from "../components/ui/QueryState"
+import { useConfirm } from "../components/ui/ConfirmModal"
+import {
+  BulkActionBar,
+  BulkManageButton,
+  RowDeleteButton,
+  RowSelectCheckbox,
+} from "../components/ui/BulkEdit"
+import { useBulkSelection } from "@/lib/useBulkSelection"
 import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
 import { continueVoiceQueue } from "@/lib/voice/voiceQueueControl"
@@ -213,6 +221,8 @@ function AddLoanModal({
 export function LoansPage() {
   const fmt = useMoney()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const bulk = useBulkSelection()
   const navigate = useNavigate()
   const [showAdd, setShowAdd] = useState(false)
   const [voiceLoanForm, setVoiceLoanForm] = useState<LoanForm | undefined>(undefined)
@@ -248,6 +258,7 @@ export function LoansPage() {
     { name: "loans.futurePressure", query: futurePressureQuery },
   ])
   const generateOccurrences = useMutation(trpc.loans.generateOccurrences.mutationOptions())
+  const archiveLoan = useMutation(trpc.loans.archive.mutationOptions())
   const createLoan = useMutation(
     trpc.loans.create.mutationOptions({
       onSuccess: async (loan) => {
@@ -315,6 +326,8 @@ export function LoansPage() {
   )
   const monthlyFixed = Number(futurePressureQuery.data?.total ?? 0) || totalMonthly
   const fixedPct = monthlyFixed > 0 ? Math.round((totalMonthly / monthlyFixed) * 100) : 0
+  /** Only rows on screen count as selected; stale ids from a previous list never act. */
+  const selectedLoanIds = loans.filter((loan) => bulk.isSelected(loan.id)).map((loan) => loan.id)
 
   function handleSave(form: LoanForm) {
     const principal = Math.abs(Number(form.principal) || 0)
@@ -335,9 +348,54 @@ export function LoansPage() {
     setVoiceLoanForm(undefined)
   }
 
+  async function refreshLoanViews() {
+    await queryClient.invalidateQueries(trpc.loans.list.queryFilter())
+    await queryClient.invalidateQueries(trpc.loans.occurrences.queryFilter())
+    await queryClient.invalidateQueries(trpc.loans.futurePressure.queryFilter())
+    await queryClient.invalidateQueries(trpc.reference.currentRates.queryFilter())
+  }
+
+  async function closeLoan(id: string) {
+    await archiveLoan.mutateAsync({ id })
+    await refreshLoanViews()
+  }
+
+  function confirmCloseLoan(loan: { id: string; name: string }) {
+    confirm({
+      title: "标记结清",
+      description: `「${loan.name}」会被标记为已结清，未到期的分期预测将从未来支出中移除。`,
+      confirmText: "标记结清",
+      danger: true,
+      onConfirm: () => closeLoan(loan.id),
+    })
+  }
+
+  function confirmCloseSelected(ids: string[]) {
+    if (ids.length === 0) return
+    confirm({
+      title: `标记结清 ${ids.length} 笔贷款`,
+      description: "这些贷款会被标记为已结清，未到期的分期预测将从未来支出中移除。",
+      confirmText: "标记结清",
+      loadingText: "处理中…",
+      danger: true,
+      onConfirm: async () => {
+        let failed = 0
+        for (const id of ids) {
+          try {
+            await archiveLoan.mutateAsync({ id })
+          } catch {
+            failed += 1
+          }
+        }
+        bulk.exit()
+        await refreshLoanViews()
+        if (failed > 0) throw new Error(`${failed} 笔贷款处理失败`)
+      },
+    })
+  }
+
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   if (pathname !== "/loans") return <Outlet />
-
   return (
     <div
       style={{
@@ -404,7 +462,18 @@ export function LoansPage() {
               {fixedPct}%
             </div>
           </div>
-          <div style={{ marginLeft: "auto", paddingTop: 8 }}>
+          <div
+            style={{
+              marginLeft: "auto",
+              paddingTop: 8,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            {!bulk.active && (
+              <BulkManageButton onPress={bulk.enter} className="h-[30px] px-2.5 text-[11px]" />
+            )}
             <Button size="sm" variant="primary" onPress={() => setShowAdd(true)}>
               ＋ 添加贷款
             </Button>
@@ -417,6 +486,24 @@ export function LoansPage() {
         <div
           style={{ padding: "22px 32px 112px", display: "flex", flexDirection: "column", gap: 26 }}
         >
+          {bulk.active && (
+            <BulkActionBar
+              count={selectedLoanIds.length}
+              total={loans.length}
+              allSelected={loans.length > 0 && selectedLoanIds.length === loans.length}
+              onSelectAll={(next) =>
+                bulk.selectAll(
+                  loans.map((loan) => loan.id),
+                  next,
+                )
+              }
+              onDelete={() => confirmCloseSelected(selectedLoanIds)}
+              onExit={bulk.exit}
+              deleteLabel="标记结清"
+              noun="笔"
+              style={{ paddingTop: 0, paddingBottom: 0, marginBottom: -18 }}
+            />
+          )}
           <QueryState query={loansQuery} skeletonRows={5}>
             {loans.map((l) => {
               const pct = (l.paid / l.termTotal) * 100
@@ -424,11 +511,22 @@ export function LoansPage() {
               const paidAmt = l.total - l.remain
 
               return (
-                <div key={l.id}>
+                <div key={l.id} className="group">
                   {/* Title row */}
                   <div style={{ display: "flex", alignItems: "baseline", marginBottom: 12 }}>
+                    {bulk.active && (
+                      <RowSelectCheckbox
+                        checked={bulk.isSelected(l.id)}
+                        onChange={() => bulk.toggle(l.id)}
+                        label={`选择 ${l.name}`}
+                        style={{ alignSelf: "center", marginRight: 6 }}
+                      />
+                    )}
                     <button
-                      onClick={() => navigate({ to: "/loans/$id", params: { id: String(l.id) } })}
+                      onClick={() => {
+                        if (bulk.active) bulk.toggle(l.id)
+                        else navigate({ to: "/loans/$id", params: { id: String(l.id) } })
+                      }}
                       style={{
                         fontSize: 14,
                         fontWeight: 600,
@@ -460,6 +558,13 @@ export function LoansPage() {
                       {currencySymbol(l.cur)}
                       {fmt(l.remain)}
                     </span>
+                    {!bulk.active && (
+                      <RowDeleteButton
+                        label="标记结清"
+                        onPress={() => confirmCloseLoan(l)}
+                        style={{ alignSelf: "center", marginLeft: 6 }}
+                      />
+                    )}
                   </div>
 
                   {/* Bars + pct */}

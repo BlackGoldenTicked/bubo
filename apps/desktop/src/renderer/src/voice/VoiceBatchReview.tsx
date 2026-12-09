@@ -4,8 +4,8 @@
  * @deps    tRPC cashflow.create, the reference category list, DateInput, and the batch draft rules.
  * @gotcha  "保存全部" only persists cashflow cards; loans, subscriptions, assets, and trades keep
  *          their own page forms, so those cards stay in the queue and offer 填入表单 instead.
- *          Saved intents leave the queue before the parent closes, otherwise the badge would count
- *          records that already exist in the ledger.
+ *          Saved intents must leave the queue in the same step that drops their drafts, otherwise
+ *          the badge would count records that already exist in the ledger.
  */
 
 import { useMemo, useState } from "react"
@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { CategorySummary } from "@bubo/api"
 import type { VoiceIntent } from "@bubo/shared/contracts"
 import { trpc } from "@/lib/trpc"
+import { dropQueuedVoiceIntents } from "@/lib/voice/intentHandoff"
 import { DateInput } from "../components/ui/DateInput"
 import {
   buildBatchDrafts,
@@ -141,9 +142,12 @@ export function VoiceBatchReview({ intents, onFill, onSkipAll, onSaved }: Props)
     setSaving(false)
     setErrors(failed)
     if (saved.length === 0) return
+    // Drop the drafts and their queued intents together: a saved record must stop counting as
+    // pending, otherwise the badge keeps pointing at cards that are already in the ledger.
     setDrafts((list) => list.filter((draft) => !saved.some((item) => item.key === draft.key)))
     await queryClient.invalidateQueries()
     onSaved(saved.length, drafts.length - saved.length)
+    dropQueuedVoiceIntents(saved.map((draft) => draft.intent))
   }
 
   return (

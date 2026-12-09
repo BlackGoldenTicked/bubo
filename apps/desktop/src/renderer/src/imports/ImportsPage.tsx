@@ -3,6 +3,7 @@
  * @role    Renderer feature surface for statement lines and cashflow details.
  * @deps    React, tRPC import/cashflow queries, and table/detail UI.
  * @gotcha  Imports describe past cashflow and must not update asset balances automatically.
+ *          The Sankey uses the date-bounded query before the table's category/type filters.
  *          The filter bar is sticky inside the table's scroll column, so the table header
  *          sticks below its measured height instead of a constant — a stale constant leaves
  *          the header floating over the first rows instead of pinning under the filters.
@@ -38,8 +39,17 @@ import { dateKey } from "@/lib/dates"
 import { resolveRangePreset, type RangePresetKey } from "@/lib/dateRanges"
 import { useMoney } from "@/lib/useMoney"
 import { ScrollArea } from "../components/ui/ScrollArea"
+import { useConfirm } from "../components/ui/ConfirmModal"
+import {
+  BulkActionBar,
+  BulkManageButton,
+  RowDeleteButton,
+  RowSelectCheckbox,
+} from "../components/ui/BulkEdit"
+import { useBulkSelection } from "@/lib/useBulkSelection"
 import { TxDetailPanel, type Tx } from "./TxDetailPanel"
 import { AddTxModal, emptyTxForm, type TxForm } from "./AddTxModal"
+import { CashflowSankeyDialog } from "./CashflowSankeyDialog"
 import { DateRangeFilter, FILTER_LABEL_CLASS, FilterSelectField } from "./filterControls"
 import { ColorDot } from "../components/ui/ColorDot"
 import { Dim } from "../components/ui/Dim"
@@ -481,8 +491,11 @@ function toTx(event: CashflowEventSummary, index: number, categoryColor: string 
 export function ImportsPage() {
   const fmt = useMoney()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const bulk = useBulkSelection()
   const [selectedTx, setSelectedTx] = useState<Tx | null>(null)
   const [showAddTx, setShowAddTx] = useState(false)
+  const [showCashflowSankey, setShowCashflowSankey] = useState(false)
   const [voiceTxForm, setVoiceTxForm] = useState<TxForm | undefined>(undefined)
   const [editingTx, setEditingTx] = useState<Tx | null>(null)
 
@@ -593,6 +606,43 @@ export function ImportsPage() {
     await queryClient.invalidateQueries(trpc.cashflow.summary.queryFilter())
     await queryClient.invalidateQueries(trpc.cashflow.breakdown.queryFilter())
     await queryClient.invalidateQueries(trpc.assets.netWorth.queryFilter())
+  }
+
+  function confirmRemoveTx(tx: Tx) {
+    confirm({
+      title: "删除流水",
+      description: `删除「${tx.counterparty || tx.title || "这笔流水"}」后无法恢复，确定继续？`,
+      confirmText: "删除",
+      danger: true,
+      onConfirm: async () => {
+        await removeTx(tx.rawId)
+        if (selectedTx?.rawId === tx.rawId) setSelectedTx(null)
+      },
+    })
+  }
+
+  function confirmRemoveSelected(ids: string[]) {
+    if (ids.length === 0) return
+    confirm({
+      title: `删除 ${ids.length} 笔流水`,
+      description: "被删除的流水会从列表和统计中移除，且无法恢复。",
+      confirmText: "删除",
+      loadingText: "删除中…",
+      danger: true,
+      onConfirm: async () => {
+        let failed = 0
+        for (const id of ids) {
+          try {
+            await deleteCashflow.mutateAsync({ id })
+          } catch {
+            failed += 1
+          }
+        }
+        bulk.exit()
+        await refreshCashflowViews()
+        if (failed > 0) throw new Error(`${failed} 笔流水删除失败`)
+      },
+    })
   }
 
   const analysisKind: "expense" | "income" = kindFilter === "income" ? "income" : "expense"
@@ -751,6 +801,8 @@ export function ImportsPage() {
     () => [...filteredTxs].sort((a, b) => b.date.localeCompare(a.date)),
     [filteredTxs],
   )
+  /** Only rows on screen count as selected; a filter change must not strand earlier picks. */
+  const selectedTxIds = sorted.filter((tx) => bulk.isSelected(tx.rawId)).map((tx) => tx.rawId)
   const activeDays = dailyBars.filter((v) => v > 0).length
   const analysisCount = sorted.filter((t) => t.flowKind === analysisKind).length
   const hasFilters =
@@ -832,6 +884,14 @@ export function ImportsPage() {
       note: tx.userNote ?? "",
     }
   }
+
+  // Memoize after `cashflowQuery` is initialized so background query refreshes or
+  // `setSelectedTx(null)` don't hand AddTxModal a fresh `initial` object mid-edit or mid-celebration.
+  const editingInitial = useMemo(
+    () => (editingTx ? txToForm(editingTx) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editingTx],
+  )
 
   async function handleAddTx(form: TxForm) {
     await createCashflow.mutateAsync({
@@ -1047,14 +1107,45 @@ export function ImportsPage() {
                   重置
                 </Button>
               )}
-              <span
-                className={`whitespace-nowrap pb-[5px] text-[10.5px] text-[var(--ink-4)] ${
-                  hasFilters ? "" : "ml-auto"
-                }`}
-              >
+              <div className={`${hasFilters ? "" : "ml-auto"} mb-px flex gap-2`}>
+                {!bulk.active && (
+                  <BulkManageButton
+                    onPress={bulk.enter}
+                    className="h-[30px] rounded-[5px] px-2.5 text-[11px]"
+                  />
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setShowCashflowSankey(true)}
+                  className="h-[30px] rounded-[5px] px-2.5 text-[11px]"
+                >
+                  <AppIcon name="cashflow" size={13} />
+                  资金流向
+                </Button>
+              </div>
+              <span className="whitespace-nowrap pb-[5px] text-[10.5px] text-[var(--ink-4)]">
                 共 {sorted.length} 笔 · 支出 ¥{fmt(rangeOut)} · 收入 ¥{fmt(rangeIn)}
               </span>
             </form>
+            {bulk.active && (
+              <BulkActionBar
+                count={selectedTxIds.length}
+                total={sorted.length}
+                allSelected={sorted.length > 0 && selectedTxIds.length === sorted.length}
+                onSelectAll={(next) =>
+                  bulk.selectAll(
+                    sorted.map((tx) => tx.rawId),
+                    next,
+                  )
+                }
+                onDelete={() => confirmRemoveSelected(selectedTxIds)}
+                onExit={bulk.exit}
+                noun="笔"
+                style={{ paddingTop: 6, paddingBottom: 0 }}
+              />
+            )}
           </div>
           <table
             style={{
@@ -1069,6 +1160,7 @@ export function ImportsPage() {
               {table.getAllColumns().map((col) => (
                 <col key={col.id} style={{ width: col.getSize() }} />
               ))}
+              <col style={{ width: bulk.active ? 30 : 26 }} />
             </colgroup>
             <thead
               style={{
@@ -1097,6 +1189,7 @@ export function ImportsPage() {
                       {flexRender(h.column.columnDef.header, h.getContext())}
                     </th>
                   ))}
+                  <th style={{ padding: 0, background: "var(--surface-1)" }} />
                 </tr>
               ))}
             </thead>
@@ -1111,7 +1204,7 @@ export function ImportsPage() {
                     {paddingTop > 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           style={{ height: paddingTop, padding: 0, border: "none" }}
                         />
                       </tr>
@@ -1119,13 +1212,18 @@ export function ImportsPage() {
                     {items.map((vRow) => {
                       const row = rows[vRow.index]
                       const tx = row.original
-                      const isSelected = selectedTx?.id === tx.id
+                      const isSelected = bulk.active
+                        ? bulk.isSelected(tx.rawId)
+                        : selectedTx?.id === tx.id
                       return (
                         <tr
                           key={row.id}
-                          onClick={() => setSelectedTx(tx)}
+                          onClick={() => {
+                            if (bulk.active) bulk.toggle(tx.rawId)
+                            else setSelectedTx(tx)
+                          }}
                           aria-selected={isSelected}
-                          className="bubo-row cursor-pointer border-b border-[var(--hair-3)]"
+                          className="bubo-row group cursor-pointer border-b border-[var(--hair-3)]"
                         >
                           {row.getVisibleCells().map((cell) => (
                             <td
@@ -1143,13 +1241,27 @@ export function ImportsPage() {
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
                           ))}
+                          <td style={{ height: 38, padding: 0, textAlign: "center" }}>
+                            {bulk.active ? (
+                              <RowSelectCheckbox
+                                checked={bulk.isSelected(tx.rawId)}
+                                onChange={() => bulk.toggle(tx.rawId)}
+                                label={`选择 ${tx.counterparty}`}
+                              />
+                            ) : (
+                              <RowDeleteButton
+                                label="删除这笔流水"
+                                onPress={() => confirmRemoveTx(tx)}
+                              />
+                            )}
+                          </td>
                         </tr>
                       )
                     })}
                     {paddingBottom > 0 && (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           style={{ height: paddingBottom, padding: 0, border: "none" }}
                         />
                       </tr>
@@ -1287,6 +1399,14 @@ export function ImportsPage() {
           )}
         </ScrollArea>
       </div>
+      <CashflowSankeyDialog
+        open={showCashflowSankey}
+        onOpenChange={setShowCashflowSankey}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        query={cashflowQuery}
+        listLimit={LIST_LIMIT}
+      />
       <AddTxModal
         open={showAddTx}
         categories={categoriesQuery.data ?? []}
@@ -1304,9 +1424,9 @@ export function ImportsPage() {
         title="编辑流水"
         subtitle="修改金额、分类、日期和备注"
         categories={categoriesQuery.data ?? []}
-        initial={editingTx ? txToForm(editingTx) : undefined}
+        initial={editingInitial}
         onClose={() => setEditingTx(null)}
-        onSave={(form) => void handleEditTx(form)}
+        onSave={handleEditTx}
       />
     </div>
   )

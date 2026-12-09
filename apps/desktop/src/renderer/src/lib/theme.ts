@@ -1,16 +1,19 @@
 /**
- * @purpose Resolve and apply the renderer theme mode (light / dark / system) and visual style.
+ * @purpose Resolve and apply the renderer theme mode (light / dark / system), visual style, and font.
  * @role    Theme bridge between the preference atoms, the document, and the Tauri window.
  * @deps    Jotai theme atoms and the Tauri window API.
  * @gotcha  Keep the stored preferences in uiAtoms; this module only derives and applies them.
- *          Only the resolved mode reaches the native window — the style choice is DOM-only.
+ *          Only the resolved mode reaches the native window — the style and font choices are
+ *          DOM-only attributes on `<html>`.
  */
 
 import { useEffect } from "react"
 import { useAtom } from "jotai"
 import {
+  fontFamilyAtom,
   themePreferenceAtom,
   themeStyleAtom,
+  type FontFamily,
   type ResolvedTheme,
   type ThemePreference,
   type ThemeStyle,
@@ -21,6 +24,14 @@ export const THEME_STYLES: readonly ThemeStyle[] = ["bubo", "lumno"]
 
 /** Skin applied when storage holds nothing usable. */
 export const DEFAULT_THEME_STYLE: ThemeStyle = "bubo"
+
+/** Typography choices; "default" leaves the style's own face untouched. */
+export const FONT_FAMILIES: readonly FontFamily[] = ["default", "plex", "mono"]
+
+/** Pure validation of a stored font value — exported for tests. */
+export function resolveFontFamily(stored: unknown): FontFamily {
+  return FONT_FAMILIES.includes(stored as FontFamily) ? (stored as FontFamily) : "default"
+}
 
 /** Pure resolution of a preference against the OS appearance — exported for tests. */
 export function resolveTheme(
@@ -56,10 +67,15 @@ async function syncWindowTheme(theme: ResolvedTheme | null): Promise<void> {
 export function useThemeEffect(): void {
   const [preference] = useAtom(themePreferenceAtom)
   const [style] = useAtom(themeStyleAtom)
+  const [font] = useAtom(fontFamilyAtom)
 
   useEffect(() => {
     document.documentElement.dataset.style = resolveStyle(style)
   }, [style])
+
+  useEffect(() => {
+    document.documentElement.dataset.font = resolveFontFamily(font)
+  }, [font])
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)")

@@ -106,18 +106,19 @@ Also confirm the macOS bundle contains:
 - `Contents/Resources/resources/bubo-demo.sqlite3`
 - `CFBundleIdentifier = com.chaordex.bubo`
 
-For updater-enabled release builds also confirm:
+For release builds also confirm:
 
-- macOS emits `bubo.app.tar.gz` plus its `.sig` file;
-- the macOS release job explicitly builds both `app` and `dmg`; the updater
-  archive is generated from the app bundle and a DMG-only build cannot populate
-  the `darwin-aarch64` entry in `latest.json`;
-- Windows emits the NSIS installer plus its `.sig` file;
-- the published `latest.json` version matches the tag and contains signed
-  `darwin-aarch64` and `windows-x86_64` entries with direct release-download
-  URLs;
-- the release workflow uses the updater/signature and asset-pattern input names
-  accepted by the repository's pinned `tauri-action@v0` contract.
+- the tag matches `version` in `apps/desktop/src-tauri/tauri.conf.json` — the workflow
+  fails before building when they differ;
+- `macos-latest` (arm64) and `macos-15-intel` (x64) each publish
+  `bubo-<version>-<arch>.dmg`, `bubo-<version>-<arch>.app.zip`, and
+  `SHA256SUMS-macos-<arch>.txt`, uploaded to the published release;
+- `lipo -archs` on the packaged `bubo` and `bubo-sidecar` matches the advertised
+  architecture, because the sidecar is packaged from the runner host triple;
+- the build contains no updater artifacts (`bubo.app.tar.gz` / `.sig` / `latest.json`) —
+  unsigned CI builds skip them by design ([ADR 0031](decisions/0031-unsigned-macos-first-release-builds.md));
+- opening the downloaded app once on a clean machine shows the expected ad-hoc signature
+  behaviour (right-click → 打开, or `xattr -dr com.apple.quarantine`).
 
-Windows CI must build the x64 sidecar and NSIS installer on the Windows runner;
-native sidecar artifacts are not cross-OS reusable.
+Windows has no CI installer any more: build it from source on Windows with the x64 sidecar,
+since sidecar artifacts are never cross-OS reusable.

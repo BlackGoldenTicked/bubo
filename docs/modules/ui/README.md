@@ -31,33 +31,53 @@
 - `lib/utils.ts` - class-name merging helper.
 - `styles/*.css` - the token contract and the per-style primitive forms. Tokens cover surfaces, ink, brand and semantic colors, shape, elevation, inset highlights, and motion durations/easings. The `html` background paint prevents a first-frame flash, and a zero-specificity `:where(...):focus-visible` outline styles raw interactive elements without overriding a primitive's own focus treatment. Desktop window dragging is declared explicitly by the Tauri title-bar component rather than by global runtime-specific selectors.
 
-## Save Glow
+## Save Feedback
 
-`styles/primitives.css` owns the `bubo-save-glow*` classes. The dialog variant prefers a WebGL
-canvas (`components/layout/GlowWaveCanvas.tsx`): a fragment shader runs the reference's **vertical**
-mode — a wide, noise-bent front climbs from the bottom edge while the iridescent palette indexes
-along x (colour flows sideways) and shifts with the distance from the crest, so the rainbow fans
-out in every direction. A chromatic rim, a halo and a fading colour film finish it, and the tail
-fades completely. Run time comes from the surface diagonal (`saveGlowDurationMs`), not a fixed
-three seconds: the reference dialog is 3s and every other size scales from it.
-Gradient stops alone read as a flat sheet, which is why the CSS layers are only the fallback for a
-webview without WebGL; the two are never drawn at the same time. There are two mounts of the same light
-(`components/layout/SaveGlow.tsx`): `SaveGlow` covers the page for saves that have no dialog of
-their own, and `DialogSaveGlow` sits inside the dialog that saved — clipped by its radius, so the
-form celebrates first and closes after `SAVE_GLOW_DIALOG_MS`. Both share one keyframe set; the
-dialog variant only overrides distances (`--glow-*`) and layer durations. Four layers carry a
-literal spectrum rather than semantic tokens, because this is decorative light, not a product
-colour:
+Two shapes, one rule: the surface that saved owns the receipt, and nothing else celebrates with it.
 
-- `__wave` — a 220vw rounded sheet whose curved crest sweeps the entire window bottom-to-top and
-  leaves colour behind; this is the layer that makes the effect read as a wave, not a scan;
-- `__bloom` — soft multi-hue light trailing the crest; `__flare` — the thin bright front line;
-- `__wash` — a vignette that holds colour on the edges while the centre clears.
+**Dialogs drain into a black hole.** `components/layout/ParticleDissolve.tsx` is mounted as the last
+child of a form dialog while it saves (记一笔, the batch window, the card form). It hides the host's
+children with `visibility` only — the layout must stay intact, because the field is measured from it —
+makes the plate transparent (`.bubo-dissolve` in `styles/primitives.css`), and turns the window into
+sand that drains through an hourglass throat into a singularity under the panel. `onDone` closes the
+dialog once the throat collapses.
 
-Only `opacity` and `transform` animate and every blur is static, so the whole effect stays on the
-compositor; `prefers-reduced-motion` in the same file disables all four animation names.
-Page playback is deferred ~260ms (`lib/saveGlow.ts`); the dialog variant plays immediately on mount
-and the dialog closes when it finishes.
+The window is rebuilt, not screenshotted: WKWebView does not rasterise a DOM snapshot through SVG
+`foreignObject`, so the dialog is repainted into an offscreen canvas — plates and hairlines as rects,
+real glyphs through `fillText`, images through `drawImage` — and the grains are sampled from those
+pixels, so sand and surface always agree. Two things make a hundred thousand one-pixel grains
+affordable: grains are written straight into a `Uint32Array` view of an `ImageData` (one store per
+pixel, no canvas call per grain), and the filled buffer is blitted once with smoothing off. The
+pitch widens automatically if a panel would exceed `maxGrains`.
+
+Four properties carry the animation, all taken from the reference demo at its strongest settings.
+**The release wave is the hourglass**: `start` grows with height from the base and with lateral
+distance from the centre, so the bottom-middle drains first and the top corners go last. **The width
+pinches as `(1 − p)^funnelPower`** toward the throat, which is what produces the cone rather than a
+column. **Hybrid scatter** keeps the upper column tight and only loosens near the throat, so the
+block reads as tipping into a funnel instead of puffing out. **The throat is drawn, not implied**:
+lensing halo, accretion arcs, orbiting sparks, a pitch-black horizon with a photon ring, a core
+repainted over the sand so grains visibly vanish into it, and a last pinpoint flash.
+
+The sand is warm, not the window's own colour: each grain takes only the _luminance_ of its pixel
+and looks that up on a five-stop ramp (`SAND_STOPS`, shadow → sunlit quartz), with roughly one grain
+in seven pushed towards the shadow end for depth. The scrim fades on the drain's clock so the page
+behind sharpens while sand is still on screen; `prefers-reduced-motion` skips the run entirely.
+
+**Page-wide sweeps stay CSS.** `SaveGlow` covers the page for saves with no dialog of their own and
+uses the `bubo-save-glow*` classes: four layers carry a literal spectrum rather than semantic tokens,
+because this is decorative light, not a product colour: `__wave` is a 220vw rounded sheet whose curved
+crest sweeps the window bottom-to-top and leaves colour behind; `__bloom` trails it with soft
+multi-hue light; `__flare` is the thin bright front line; `__wash` is a vignette that holds colour on
+the edges while the centre clears. Only `opacity` and `transform` animate and every blur is static, so
+the effect stays on the compositor, and `prefers-reduced-motion` disables all four animation names.
+
+Playback is deferred ~260ms so the closing dialog never sits on top of the wave; `lib/saveGlow.ts`
+owns that rule, is called by the global mutation cache for record-creating tRPC paths, coalesces
+within 700ms so a voice batch flashes once instead of once per row, and skips the paths whose dialog
+dissolves itself (`cashflow.create`, `cashflow.update`, `cards.create`, `cards.update`) so one save is
+never celebrated twice.
+
 Two constraints are load-bearing in WebKit: no `mix-blend-mode` (blend over `filter: blur()` can drop
 the layer) and no `contain: strict` on the full-viewport host (size containment collapses it).
 
@@ -77,6 +97,12 @@ the layer) and no `contain: strict` on the full-viewport host (size containment 
 ## Style Contract
 
 `<html>` carries `data-style` (`bubo` = green brand, tight radius, flat hairline forms; `lumno` = blue brand, gray canvas with white cards, pill and gradient forms) and `data-theme` (`light`/`dark`). Components never branch on the style in TypeScript; only CSS does. A primitive that defines one branch renders unstyled in the other, so both branches plus the dark branch are mandatory. See [ADR 0019](../../decisions/0019-dual-visual-languages-and-drawn-primitives.md).
+
+`data-font` (`default` / `plex` / `mono`) is the typography preference from 设置 → 外观.
+`default` leaves each style's own face alone; `plex` and `mono` override both `--font-sans`
+(what HeroUI/Tailwind body copy resolves to) and `--font-ui` (the style token) in
+`globals.css`, because overriding only one leaves half the surfaces on the old face. Figures
+keep `--font-mono` in all three so amount columns stay aligned.
 
 ## Shared State And Numeric Utilities
 
@@ -108,6 +134,13 @@ the layer) and no `contain: strict` on the full-viewport host (size containment 
   per-layer `--pile-delay` makes a selection ripple down the stack; `__soft` is the blurred twin
   of a face, oversized so its blur never exposes an edge. It is listed in the
   `prefers-reduced-motion` block too.
+- `.bubo-wallet` / `.bubo-wallet__pocket` / `.bubo-wallet__card` are the 卡包 view: the pocket is
+  the frosted glass (mixed from `--surface` plus the hairline scale so both themes stay glassy),
+  it folds down on `[data-open="true"]`, and `__mark` turns its plus into a close mark. Card
+  transforms stay app-side like the pile, and the trio is in the `prefers-reduced-motion` block.
+  `__fan-hit` is the open sleeve's single pointer surface (z 19, above every card, below the
+  pocket) and `__label` is the name chip the hovered card shows; a `[data-hover]` card swaps its
+  480ms spring for a 160ms follow so the highlight tracks the pointer instead of trailing it.
 
 ## Data Flow
 

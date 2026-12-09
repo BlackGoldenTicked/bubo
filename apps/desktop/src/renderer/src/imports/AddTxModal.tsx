@@ -11,8 +11,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Button, Input, Label, Modal } from "@heroui/react"
 import { Controller, useForm } from "react-hook-form"
 import type { CategorySummary } from "@bubo/api"
-import { SAVE_GLOW_DIALOG_MS } from "@/lib/saveGlow"
-import { DialogSaveGlow } from "../components/layout/SaveGlow"
+import { ParticleDissolve } from "../components/layout/ParticleDissolve"
 import { todayKey } from "@/lib/dates"
 import { FormField } from "../components/ui/FormField"
 import { DateInput } from "../components/ui/DateInput"
@@ -142,7 +141,6 @@ export function AddTxModal({
   } = useForm<TxForm>({ defaultValues: initial ?? emptyTxForm() })
   const form = watch()
   const [celebrating, setCelebrating] = useState(false)
-  const [glowMs, setGlowMs] = useState(SAVE_GLOW_DIALOG_MS)
 
   const selectedCategory = useMemo(
     () => categories.find((category) => String(category.id) === String(form.categoryId)),
@@ -167,6 +165,12 @@ export function AddTxModal({
     if (!open) return
     reset(initial ?? emptyTxForm())
   }, [initial, open, reset])
+
+  // A fresh open must not inherit the previous run's dissolve state; keep it independent of
+  // `initial` so a parent re-render during celebration cannot abort the dissolve before `onClose`.
+  useEffect(() => {
+    if (open) setCelebrating(false)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -196,9 +200,9 @@ export function AddTxModal({
   }
 
   /**
-   * Save, then celebrate inside the dialog and only afterwards close it. The light is
-   * clipped to this panel (the form owns the feedback); closing first would have swept
-   * the whole window instead, which reads as a page transition rather than a receipt.
+   * Save, then dissolve the dialog and only afterwards close it. The panel owns the feedback:
+   * closing first would have animated the whole window instead, which reads as a page
+   * transition rather than a receipt.
    */
   async function submit(values: TxForm) {
     if (celebrating) return
@@ -208,20 +212,8 @@ export function AddTxModal({
       // The global mutation handler already toasted the failure; stay open to retry.
       return
     }
-    setGlowMs(SAVE_GLOW_DIALOG_MS)
     setCelebrating(true)
   }
-
-  // Keep the panel open exactly as long as the sweep needs: the shader reports its measured
-  // duration once it knows the dialog size, which replaces the fallback above.
-  useEffect(() => {
-    if (!celebrating) return
-    const timer = window.setTimeout(() => {
-      setCelebrating(false)
-      handleClose()
-    }, glowMs)
-    return () => window.clearTimeout(timer)
-  }, [celebrating, glowMs])
 
   return (
     <Modal.Backdrop
@@ -395,7 +387,7 @@ export function AddTxModal({
               取消
             </Button>
           </Modal.Footer>
-          {celebrating && <DialogSaveGlow onStart={setGlowMs} />}
+          {celebrating && <ParticleDissolve onDone={handleClose} />}
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>

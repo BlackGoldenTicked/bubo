@@ -9,7 +9,7 @@ snapshots, or net worth (see [ADR 0026](../decisions/0026-cards-are-identity-not
 
 - `cards/CardsPage.tsx` - the card wallet route: bank-grouped list, detail pane, archive/restore, and scan upload. The route has **no page header** (no title strip, no totals, no toolbar button): the wallet list owns the only 添加卡片 action at its foot, and the route name comes from the top navigation. Rows are grouped into collapsible bank sections (heaviest bank first, then by name) and each row shows the front scan as its thumbnail, falling back to the card's colour. Its create/edit dialog uses the `@bubo/ui` Modal primitive (not HeroUI's raw one, whose overlay renders in flow and lands off-screen); the form can pick 正面/反面 scans before the card exists, and the page imports them right after the row is written.
 - `cards/CardVisual.tsx` - renders one flippable card surface; the detail card carries the `--gilt` gold hairline (see [ui](../modules/ui/)), while pile faces stay plain so the stack keeps reading as paper. `cardFaceBackground` / `CardFacePlaceholder` are exported from it so a pile face and the detail face cannot drift.
-- `cards/CardStackList.tsx`, `cards/CardFormModal.tsx`, `cards/useCardScan.ts` - the image-first piles, the identity-only form (620px wide, every select names its own placeholder such as `月份` / `年份` / `选择卡组织`), and the per-face scan query both views share.
+- `cards/CardStackList.tsx`, `cards/CardWalletList.tsx`, `cards/walletFan.ts`, `cards/CardFormModal.tsx`, `cards/useCardScan.ts` - the image-first piles, the 卡包 sleeves, the fan geometry plus hit test those sleeves share, the identity-only form (620px wide, every select names its own placeholder such as `月份` / `年份` / `选择卡组织`), and the per-face scan query every view shares.
 - `lib/desktop-runtime.ts` - intercepts `cards.attachImage` to open the native image dialog (PNG/JPG/WebP) and forwards only the chosen path — unless the caller already picked one. `pickCardImage` exposes the same picker plus a preview from the Rust `read_image_preview` command, which the card form uses.
 - `apps/desktop/src/main/trpc/card-service.ts` - runtime-neutral card service contract for the router.
 - `apps/desktop/src/tauri-sidecar/card-service.ts` - copies a picked scan, persists its metadata, and removes the copy if the row write fails.
@@ -47,15 +47,31 @@ The database only knows the file name, so the folder can move with the user data
 
 - Route `/cards` is the last primary tab (卡片). Left: cards grouped by bank, with archived ones
   behind a toggle. Right: the selected card.
-- The wallet column has two views over the same bank groups, switched by 列表 / 卡片 and
-  remembered per device (`bubo:cards:wallet-view`): the compact row list, and image-first piles
+- The wallet column has three views over the same bank groups, switched by 列表 / 卡片 / 卡包
+  and remembered per device (`bubo:cards:wallet-view`): the compact row list, image-first piles
   where the selected card is the only fully visible face and the rest show a 24px strip above
-  it. Pile order is derived from selection, never stored — clicking a strip selects that card,
-  which brings it to the front.
+  it, and 卡包 — one frosted sleeve per bank whose cards peek over the rim. Pile and sleeve
+  order is derived from selection, never stored — clicking a card brings it to the front.
 - Pile cards are half the rail's width and only their top ~30% stays in focus: the face is drawn
   twice, sharp above the band and gaussian-blurred below it, so a wallet reads as crisp card tops
   over frosted colour. The stack springs into place with a per-depth delay (the "breath"), and
   hovering widens the strips from 24px to 34px.
+- The 卡包 sleeve is the Image-Folders shape: a 200 × 126 frosted pocket with the cards inset and
+  their tops 5px staggered above the rim; hovering lifts them 7px, pressing the pocket fans them
+  out of the sleeve (≤42° total, per-card rotation ≤13°) and folds the pocket front down 10°,
+  pressing a card selects it and lifts it clear. The stage reserves the fan height up front so
+  opening never shifts the rail, and the pocket stays above every card so a risen card still
+  emerges from behind glass.
+- **The fan's reachability is solved, not eyeballed.** `cards/walletFan.ts` owns the geometry:
+  neighbouring cards are separated vertically by `Δ(N) = max(0, (1936 − ½R²Δθ) / w)`, so the
+  angular area a fan already grants is topped up to a 44 × 44 target — 3px for a three-card bank,
+  ~9.4px for eight — and the stage also reserves the corner the outermost rotation throws above
+  the sleeve (`hw·sinθ + oy·cosθ − oy`, ~25px at 21°). While open, pointer input is read by one
+  field above the cards (`.bubo-wallet__fan-hit`, z 19): a press first follows the pixels — the
+  highest card covering it wins, exactly what the eye sees — and only a press in the empty wedge
+  between faces falls back to the angular owner. The field must stay above every card (cards cap
+  at 18) or the highlight freezes the moment the pointer crosses the raised one. Cards keep their
+  `button` role for keyboard and assistive tech; the field is `aria-hidden`.
 - The card is **one** flippable surface: front and back sit on the same 3D plane and rotate on
   `[data-flipped]`. Click the card (or use 正面 / 反面) to flip; the flip is disabled when only
   one face exists and under `prefers-reduced-motion`.

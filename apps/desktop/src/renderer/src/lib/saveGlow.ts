@@ -1,12 +1,14 @@
 /**
- * @purpose Trigger the save-glow overlay from any successful save.
+ * @purpose Trigger the page-level save light from a successful save.
  * @role    Renderer-side one-shot signal between mutations and the `SaveGlow` overlay.
  * @deps    The shared renderer jotai store and the save-glow nonce atom.
  * @gotcha  Saves arrive in bursts (a voice batch fires one mutation per record), so calls inside
  *          a short window are coalesced: one sweep per user action, not one per row. A save almost
- *          always closes its dialog in the same tick, so playback is deferred by default — sweeping
- *          under a still-mounted dialog reads as "the light belongs to the dialog", not the window.
- *          The overlay itself is pure CSS on the compositor; nothing here touches layout.
+ *          always closes its dialog in the same tick, so playback is deferred by default. Dialogs
+ *          with their own receipt (记一笔, the batch window, the card form) are excluded outright:
+ *          they dissolve themselves, and a page sweep on top would read as a second, unrelated
+ *          confirmation. The overlay itself is pure CSS on the compositor; nothing here touches
+ *          layout.
  */
 
 import { appStore } from "./state/store"
@@ -27,33 +29,16 @@ const SAVE_DOMAINS = new Set([
 
 /**
  * Second path segment verbs that write a record; deletes and archives stay silent.
- * `cashflow` is handled per surface instead: the 记一笔 dialog and the batch window play the
- * light inside themselves and close afterwards, so a page-wide sweep would double up.
+ * `cashflow` and `cards` are handled per surface instead: their forms dissolve on save, so a
+ * page-wide sweep would celebrate the same record twice.
  */
 const SAVE_VERB = /^(create|update|upsert|add|record|convert)/
-const DIALOG_OWNED_PATHS = new Set(["cashflow.create", "cashflow.update"])
-
-/**
- * Fallback length when the surface has not been measured yet: the diagonal of the reference
- * dialog (400x600) at the tuned speed. Real playback asks `saveGlowDurationMs` for its own size.
- */
-export const SAVE_GLOW_DIALOG_MS = 3000
-
-/** Diagonal of the dialog the pace was tuned on, in CSS pixels. */
-const REFERENCE_DIAGONAL = Math.hypot(400, 600)
-
-/**
- * The sweep covers the surface diagonal, so a bigger panel must take longer to keep the same
- * perceived speed. Returns milliseconds, clamped so a tiny dialog still reads as a sweep and a
- * large one never drags.
- */
-export function saveGlowDurationMs(size?: { width: number; height: number }): number {
-  if (!size) return SAVE_GLOW_DIALOG_MS
-  const diagonal = Math.hypot(size.width, size.height)
-  if (!Number.isFinite(diagonal) || diagonal <= 0) return SAVE_GLOW_DIALOG_MS
-  const scaled = (SAVE_GLOW_DIALOG_MS * diagonal) / REFERENCE_DIAGONAL
-  return Math.round(Math.min(3600, Math.max(1600, scaled)))
-}
+const DIALOG_OWNED_PATHS = new Set([
+  "cashflow.create",
+  "cashflow.update",
+  "cards.create",
+  "cards.update",
+])
 
 const COALESCE_MS = 700
 /** Let the save dialog finish closing so the wave covers the page, not the dialog. */

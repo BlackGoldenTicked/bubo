@@ -41,6 +41,7 @@ import { FormField } from "../components/ui/FormField"
 import { BankSelect } from "../components/ui/BankSelect"
 import { CurrencySelect } from "../components/ui/CurrencySelect"
 import { ColorPickerField } from "../components/ui/ColorPickerField"
+import { ParticleDissolve } from "../components/layout/ParticleDissolve"
 import { trpcClient } from "@/lib/trpc"
 
 export interface CardFormValues {
@@ -338,6 +339,7 @@ export function CardFormModal({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [scans, setScans] = useState<Partial<Record<CardSide, PickedScan>>>({})
   const [pickingSide, setPickingSide] = useState<CardSide | null>(null)
+  const [celebrating, setCelebrating] = useState(false)
 
   useEffect(() => {
     reset(card ? cardToForm(card) : emptyCardForm(defaultCurrency))
@@ -345,6 +347,12 @@ export function CardFormModal({
     setScans({})
     setPickingSide(null)
   }, [card, defaultCurrency, reset, open])
+
+  // A fresh open must not inherit the previous run's dissolve state; keep it independent of
+  // `card` / `defaultCurrency` so a parent re-render during celebration cannot abort closing.
+  useEffect(() => {
+    if (open) setCelebrating(false)
+  }, [open])
 
   function handleClose() {
     reset(card ? cardToForm(card) : emptyCardForm(defaultCurrency))
@@ -377,8 +385,8 @@ export function CardFormModal({
       open={open}
       onClose={handleClose}
       labelledBy={titleId}
-      dismissable={!isSubmitting}
-      className="max-w-[700px]"
+      dismissable={!isSubmitting && !celebrating}
+      className="relative max-w-[700px]"
     >
       <ModalHeader>
         <div className="min-w-0">
@@ -402,7 +410,8 @@ export function CardFormModal({
                   if (picked) paths[side] = picked.path
                 }
                 await onSave(formValues, paths)
-                handleClose()
+                // The dialog dissolves as its own receipt, so closing waits for it.
+                setCelebrating(true)
               } catch (error) {
                 // Keep the dialog open: a silent close would look like the save worked.
                 setSaveError(error instanceof Error ? error.message : "保存失败，请重试")
@@ -636,6 +645,7 @@ export function CardFormModal({
           {card ? "保存" : "添加"}
         </Button>
       </ModalFooter>
+      {celebrating && <ParticleDissolve onDone={handleClose} />}
     </Modal>
   )
 }

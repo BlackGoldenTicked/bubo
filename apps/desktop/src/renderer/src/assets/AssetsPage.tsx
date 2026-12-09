@@ -31,6 +31,14 @@ import { ColorDot } from "../components/ui/ColorDot"
 import { Dim } from "../components/ui/Dim"
 import { EmptyState } from "../components/ui/EmptyState"
 import { QueryState } from "../components/ui/QueryState"
+import { useConfirm } from "../components/ui/ConfirmModal"
+import {
+  BulkActionBar,
+  BulkManageButton,
+  RowDeleteButton,
+  RowSelectCheckbox,
+} from "../components/ui/BulkEdit"
+import { useBulkSelection } from "@/lib/useBulkSelection"
 import { AssetTreemap } from "../components/charts/AssetTreemap"
 import { AddAssetModal, TYPE_LABEL } from "./AddAssetModal"
 import { DeltaText } from "../components/ui/DeltaText"
@@ -73,9 +81,21 @@ interface AssetRowProps {
   asset: AssetSnapshotSummary
   change: { label: string; positive: boolean }
   onSelect: (asset: AssetSnapshotSummary) => void
+  bulkActive: boolean
+  selected: boolean
+  onToggle: () => void
+  onDelete: () => void
 }
 
-const AssetRow = memo(function AssetRow({ asset, change, onSelect }: AssetRowProps) {
+const AssetRow = memo(function AssetRow({
+  asset,
+  change,
+  onSelect,
+  bulkActive,
+  selected,
+  onToggle,
+  onDelete,
+}: AssetRowProps) {
   const fmt = useMoney()
   const rawValue = Number(asset.valueNumber || 0)
   const isLiability = asset.assetType === "liability"
@@ -86,12 +106,33 @@ const AssetRow = memo(function AssetRow({ asset, change, onSelect }: AssetRowPro
     ? `${pnl.pnlAmount >= 0 ? "+" : "−"}${currencySymbol(asset.valueCurrency)}${fmt(Math.abs(pnl.pnlAmount))} · ${pnl.pnlAmount >= 0 ? "+" : "−"}${Math.abs(pnl.pnlPercent).toFixed(1)}%`
     : change.label
   return (
-    <div style={{ borderBottom: "1px solid var(--hair-3)" }}>
+    <div
+      className="group"
+      style={{
+        borderBottom: "1px solid var(--hair-3)",
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+      }}
+    >
+      {bulkActive && (
+        <RowSelectCheckbox
+          checked={selected}
+          onChange={onToggle}
+          label={`选择 ${asset.accountName}`}
+          style={{ marginLeft: 6 }}
+        />
+      )}
       <Button
         variant="ghost"
-        onPress={() => onSelect(asset)}
+        onPress={() => {
+          if (bulkActive) onToggle()
+          else onSelect(asset)
+        }}
         style={{
-          width: "100%",
+          width: "auto",
+          flex: 1,
+          minWidth: 0,
           display: "flex",
           alignItems: "center",
           padding: "10px 6px",
@@ -103,6 +144,7 @@ const AssetRow = memo(function AssetRow({ asset, change, onSelect }: AssetRowPro
           textAlign: "left",
           justifyContent: "flex-start",
           boxShadow: "none",
+          background: selected ? "var(--row-selected)" : "transparent",
         }}
       >
         <div style={{ width: 160, flexShrink: 0 }}>
@@ -134,6 +176,9 @@ const AssetRow = memo(function AssetRow({ asset, change, onSelect }: AssetRowPro
           </div>
         </div>
       </Button>
+      {!bulkActive && (
+        <RowDeleteButton label="归档账户" onPress={onDelete} style={{ marginRight: 6 }} />
+      )}
     </div>
   )
 })
@@ -239,6 +284,8 @@ function ArchivedAssetsDrawer({
 export function AssetsPage() {
   const fmt = useMoney()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const bulk = useBulkSelection()
   const assetSnapshotsQuery = useQuery(trpc.assets.snapshots.queryOptions({ latestOnly: true }))
   const assetItemsQuery = useQuery(trpc.assets.items.queryOptions({ includeArchived: true }))
   const allLatestSnapshotsQuery = useQuery(
@@ -345,6 +392,18 @@ export function AssetsPage() {
     }
     return map
   }, [assetSnapshots])
+
+  /** Rows actually rendered, so bulk select-all never reaches outside the current group. */
+  const visibleAssets = useMemo(
+    () =>
+      selectedGroup
+        ? (groups.get(selectedGroup) ?? [])
+        : ["现金", "投资", "不动产", "负债", "其他"].flatMap((g) => groups.get(g) ?? []),
+    [groups, selectedGroup],
+  )
+  const selectedAssetIds = visibleAssets
+    .filter((asset) => bulk.isSelected(String(asset.assetItemId)))
+    .map((asset) => String(asset.assetItemId))
 
   const treemapGroups = useMemo(() => {
     const order = ["不动产", "固定资产", "投资", "现金", "其他"]
@@ -474,6 +533,49 @@ export function AssetsPage() {
     await queryClient.invalidateQueries(trpc.assets.netWorth.queryFilter())
   }
 
+  function confirmArchiveAsset(asset: AssetSnapshotSummary) {
+    confirm({
+      title: "归档账户",
+      description: `归档「${asset.accountName}」后，该账户会从当前资产列表中移除，但余额历史仍可在归档账户中查看和恢复。确定继续？`,
+      confirmText: "归档",
+      danger: true,
+      onConfirm: async () => {
+        await removeAsset(asset.assetItemId)
+        if (detailAsset?.assetItemId === asset.assetItemId) setDetailAsset(null)
+      },
+    })
+  }
+
+  function confirmArchiveSelected(ids: string[]) {
+    if (ids.length === 0) return
+    confirm({
+      title: `归档 ${ids.length} 个账户`,
+      description: "归档后这些账户会从当前资产列表移除，余额历史保留在归档账户中，可随时恢复。",
+      confirmText: "归档",
+      loadingText: "处理中…",
+      danger: true,
+      onConfirm: async () => {
+        let failed = 0
+        for (const id of ids) {
+          try {
+            await archiveAssetItem.mutateAsync({ id })
+          } catch {
+            failed += 1
+          }
+        }
+        bulk.exit()
+        if (detailAsset != null && ids.includes(String(detailAsset.assetItemId))) {
+          setDetailAsset(null)
+        }
+        await queryClient.invalidateQueries(trpc.assets.items.queryFilter())
+        await queryClient.invalidateQueries(trpc.assets.snapshots.queryFilter())
+        await queryClient.invalidateQueries(trpc.assets.sparklines.queryFilter())
+        await queryClient.invalidateQueries(trpc.assets.netWorth.queryFilter())
+        if (failed > 0) throw new Error(`${failed} 个账户归档失败`)
+      },
+    })
+  }
+
   return (
     <div
       style={{
@@ -528,6 +630,9 @@ export function AssetsPage() {
             />
             <StatBlock label="账户数" value={assetSnapshots.length} />
             <StatBlock label="上次更新" value={lastUpdated} />
+            {!bulk.active && (
+              <BulkManageButton onPress={bulk.enter} className="h-[30px] px-2.5 text-[11px]" />
+            )}
             <Button size="sm" variant="primary" onPress={openAdd}>
               ＋ 添加账户
             </Button>
@@ -541,6 +646,26 @@ export function AssetsPage() {
         <Panel defaultSize={60} minSize={30}>
           <ScrollArea className="h-full">
             <div style={{ padding: "16px 32px 112px" }}>
+              {bulk.active && (
+                <BulkActionBar
+                  count={selectedAssetIds.length}
+                  total={visibleAssets.length}
+                  allSelected={
+                    visibleAssets.length > 0 && selectedAssetIds.length === visibleAssets.length
+                  }
+                  onSelectAll={(next) =>
+                    bulk.selectAll(
+                      visibleAssets.map((asset) => String(asset.assetItemId)),
+                      next,
+                    )
+                  }
+                  onDelete={() => confirmArchiveSelected(selectedAssetIds)}
+                  onExit={bulk.exit}
+                  deleteLabel="归档"
+                  noun="个"
+                  style={{ paddingTop: 0, paddingBottom: 8 }}
+                />
+              )}
               <QueryState query={assetSnapshotsQuery} skeletonRows={6}>
                 {(selectedGroup ? [selectedGroup] : ["现金", "投资", "不动产", "负债", "其他"]).map(
                   (g) => {
@@ -566,6 +691,10 @@ export function AssetsPage() {
                             asset={a}
                             change={changeByAsset.get(String(a.assetItemId)) ?? NO_CHANGE}
                             onSelect={setDetailAsset}
+                            bulkActive={bulk.active}
+                            selected={bulk.isSelected(String(a.assetItemId))}
+                            onToggle={() => bulk.toggle(String(a.assetItemId))}
+                            onDelete={() => confirmArchiveAsset(a)}
                           />
                         ))}
                       </div>

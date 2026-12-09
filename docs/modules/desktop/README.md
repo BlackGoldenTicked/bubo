@@ -44,8 +44,26 @@ On first launch, `TauriLedgerStore` materializes two SQLite files under the prod
 Fresh installs start on the demo ledger, while the personal ledger is already present so the user can switch out of demo mode without landing on an empty database. Switching rules are in
 [desktop runtime](../../topics/desktop-runtime.md#ledger-lifecycle-sidecar-owned).
 
+## Appearance Preferences
+
+设置 → 外观 holds the look-and-feel knobs, split by who owns the state:
+
+- 界面风格 / 主题 / 字体 are renderer-only: `data-style`, `data-theme`, and `data-font` attributes
+  on `<html>`, persisted in localStorage through `lib/state/uiAtoms.ts`.
+- 应用图标 is native: `src-tauri/src/appearance.rs` exposes `app_icons` (gallery + current id)
+  and `set_app_icon`, which writes the PNG twice — `NSApplication.setApplicationIconImage` for the
+  running process and `NSWorkspace.setIcon(_:forFile:)` onto the `.app` so it survives a quit.
+  The second write adds Finder's `Icon\r` marker inside the bundle, which invalidates the ad-hoc
+  code signature (`codesign -v` reports detritus) without preventing launches; the gallery is read
+  from the bundled `app-icons` resources (see
+  [icons README](../../../apps/desktop/resources/icons/README.md)), and the choice is stored in
+  `appearance.json`.
+
 ## Watchouts
 
+- The cashflow toolbar's 「资金流向」 modal shows a date-scoped Sankey from
+  the existing cashflow query, with separate graphs per currency and dated
+  transaction branches for a selected category or the whole period.
 - Keep the sidecar boundary intact: SQLite access stays behind Rust commands and the private
   sidecar; the renderer never gets sidecar execution, raw SQL, Node, or filesystem access.
 - Sidecar stdout is the NDJSON protocol. All diagnostics, including local socket startup

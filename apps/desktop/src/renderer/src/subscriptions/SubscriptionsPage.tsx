@@ -13,6 +13,14 @@ import { Controller, useForm } from "react-hook-form"
 import { ScrollArea } from "../components/ui/ScrollArea"
 import { EmptyState } from "../components/ui/EmptyState"
 import { QueryState } from "../components/ui/QueryState"
+import { useConfirm } from "../components/ui/ConfirmModal"
+import {
+  BulkActionBar,
+  BulkManageButton,
+  RowDeleteButton,
+  RowSelectCheckbox,
+} from "../components/ui/BulkEdit"
+import { useBulkSelection } from "@/lib/useBulkSelection"
 import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
 import { continueVoiceQueue } from "@/lib/voice/voiceQueueControl"
@@ -247,6 +255,8 @@ function AddSubModal({
 
 export function SubscriptionsPage() {
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const bulk = useBulkSelection()
   const [showAdd, setShowAdd] = useState(false)
   const [voiceSubForm, setVoiceSubForm] = useState<SubForm | undefined>(undefined)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -282,6 +292,8 @@ export function SubscriptionsPage() {
       },
     }),
   )
+
+  const archiveSubscription = useMutation(trpc.subscriptions.archive.mutationOptions())
 
   const fmt = useMoney()
   const { toDisplay, baseSymbol, base } = useCurrentRates()
@@ -339,6 +351,8 @@ export function SubscriptionsPage() {
     return sum + (sub.cycle === "年" ? y : y * 12)
   }, 0)
   const cells = monthCells(year, mon)
+  /** Only rows on screen count as selected; stale ids from a previous list never delete. */
+  const selectedSubIds = subs.filter((sub) => bulk.isSelected(sub.id)).map((sub) => sub.id)
 
   async function handleSave(form: SubForm) {
     await createSubscription.mutateAsync({
@@ -351,9 +365,55 @@ export function SubscriptionsPage() {
     })
   }
 
+  async function refreshSubscriptionViews() {
+    await queryClient.invalidateQueries(trpc.subscriptions.list.queryFilter())
+    await queryClient.invalidateQueries(trpc.loans.futurePressure.queryFilter())
+    await queryClient.invalidateQueries(trpc.reference.currentRates.queryFilter())
+  }
+
+  async function removeSubscription(id: string) {
+    await archiveSubscription.mutateAsync({ id })
+    await refreshSubscriptionViews()
+    if (selectedId === id) setSelectedId(null)
+  }
+
+  function confirmRemoveSubscription(sub: Sub) {
+    confirm({
+      title: "取消订阅",
+      description: `「${sub.name}」会从订阅列表移除，之后的扣费预测不再包含它。`,
+      confirmText: "取消订阅",
+      danger: true,
+      onConfirm: () => removeSubscription(sub.id),
+    })
+  }
+
+  function confirmRemoveSelected(ids: string[]) {
+    if (ids.length === 0) return
+    confirm({
+      title: `取消 ${ids.length} 个订阅`,
+      description: "这些订阅会从订阅列表移除，之后的扣费预测不再包含它们。",
+      confirmText: "取消订阅",
+      loadingText: "处理中…",
+      danger: true,
+      onConfirm: async () => {
+        let failed = 0
+        for (const id of ids) {
+          try {
+            await archiveSubscription.mutateAsync({ id })
+          } catch {
+            failed += 1
+          }
+        }
+        bulk.exit()
+        if (selectedId != null && ids.includes(selectedId)) setSelectedId(null)
+        await refreshSubscriptionViews()
+        if (failed > 0) throw new Error(`${failed} 个订阅取消失败`)
+      },
+    })
+  }
+
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   if (pathname !== "/subscriptions") return <Outlet />
-
   return (
     <div
       style={{
@@ -444,91 +504,142 @@ export function SubscriptionsPage() {
             style={{
               flexShrink: 0,
               padding: "20px 24px 8px",
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: "var(--ink)",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
             }}
           >
-            全部订阅
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>全部订阅</span>
+            <div style={{ marginLeft: "auto" }}>
+              {!bulk.active && (
+                <BulkManageButton onPress={bulk.enter} className="h-[26px] px-2 text-[11px]" />
+              )}
+            </div>
           </div>
+
+          {bulk.active && (
+            <BulkActionBar
+              count={selectedSubIds.length}
+              total={subs.length}
+              allSelected={subs.length > 0 && selectedSubIds.length === subs.length}
+              onSelectAll={(next) =>
+                bulk.selectAll(
+                  subs.map((sub) => sub.id),
+                  next,
+                )
+              }
+              onDelete={() => confirmRemoveSelected(selectedSubIds)}
+              onExit={bulk.exit}
+              deleteLabel="取消订阅"
+              noun="个"
+              style={{ flexShrink: 0, padding: "0 24px 8px", gap: 8 }}
+            />
+          )}
 
           {/* Scrollable list */}
           <ScrollArea className="h-full" style={{ flex: 1, minHeight: 0 }}>
             <div style={{ padding: "0 18px 16px" }}>
               <QueryState query={subscriptionsQuery} skeletonRows={5}>
-                {subs.map((s, i) => (
-                  <div
-                    key={s.id}
-                    style={{ borderTop: i === 0 ? "none" : "1px solid var(--hair-3)" }}
-                  >
-                    <Button
-                      variant="ghost"
-                      aria-selected={selectedId === s.id}
-                      onPress={() => setSelectedId(s.id)}
+                {subs.map((s, i) => {
+                  const isSelected = bulk.active ? bulk.isSelected(s.id) : selectedId === s.id
+                  return (
+                    <div
+                      key={s.id}
+                      className="group"
                       style={{
-                        width: "100%",
+                        borderTop: i === 0 ? "none" : "1px solid var(--hair-3)",
                         display: "flex",
                         alignItems: "center",
-                        gap: 10,
-                        height: "auto",
-                        padding: "10px 6px",
-                        border: "none",
-                        borderRadius: 6,
-                        outline: "none",
-                        boxShadow: "none",
-                        textAlign: "left",
-                        justifyContent: "flex-start",
-                        background: selectedId === s.id ? "var(--row-selected)" : "transparent",
+                        gap: 4,
                       }}
                     >
-                      <span
+                      {bulk.active && (
+                        <RowSelectCheckbox
+                          checked={bulk.isSelected(s.id)}
+                          onChange={() => bulk.toggle(s.id)}
+                          label={`选择 ${s.name}`}
+                        />
+                      )}
+                      <Button
+                        variant="ghost"
+                        aria-selected={isSelected}
+                        onPress={() => {
+                          if (bulk.active) bulk.toggle(s.id)
+                          else setSelectedId(s.id)
+                        }}
                         style={{
-                          display: "inline-flex",
+                          width: "auto",
+                          flex: 1,
+                          minWidth: 0,
+                          display: "flex",
                           alignItems: "center",
-                          padding: "2px 8px",
-                          borderRadius: 100,
-                          fontSize: 9.5,
-                          border: "1px solid var(--hair)",
-                          background: "var(--surface-2)",
-                          color: "var(--ink-3)",
-                          whiteSpace: "nowrap",
-                          flexShrink: 0,
+                          gap: 10,
+                          height: "auto",
+                          padding: "10px 6px",
+                          border: "none",
+                          borderRadius: 6,
+                          outline: "none",
+                          boxShadow: "none",
+                          textAlign: "left",
+                          justifyContent: "flex-start",
+                          background: isSelected ? "var(--row-selected)" : "transparent",
                         }}
                       >
-                        {s.cycle}付
-                      </span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
+                        <span
                           style={{
-                            fontSize: 13,
-                            color: "var(--ink)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            padding: "2px 8px",
+                            borderRadius: 100,
+                            fontSize: 9.5,
+                            border: "1px solid var(--hair)",
+                            background: "var(--surface-2)",
+                            color: "var(--ink-3)",
                             whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
+                            flexShrink: 0,
                           }}
                         >
-                          {s.name}
+                          {s.cycle}付
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 13,
+                              color: "var(--ink)",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {s.name}
+                          </div>
+                          <div style={{ fontSize: 10.5, color: "var(--ink-4)", marginTop: 1 }}>
+                            下次 {s.next} · {s.auto ? "自动续费" : "手动"}
+                          </div>
                         </div>
-                        <div style={{ fontSize: 10.5, color: "var(--ink-4)", marginTop: 1 }}>
-                          下次 {s.next} · {s.auto ? "自动续费" : "手动"}
-                        </div>
-                      </div>
-                      <span
-                        style={{
-                          display: "flex",
-                          justifyContent: "flex-end",
-                          fontFamily: "var(--mono)",
-                          fontSize: 13,
-                          fontWeight: 500,
-                          letterSpacing: "-0.01em",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <MoneyAmount amount={s.amt} currency={s.cur} base={base} />
-                      </span>
-                    </Button>
-                  </div>
-                ))}
+                        <span
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            fontFamily: "var(--mono)",
+                            fontSize: 13,
+                            fontWeight: 500,
+                            letterSpacing: "-0.01em",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <MoneyAmount amount={s.amt} currency={s.cur} base={base} />
+                        </span>
+                      </Button>
+                      {!bulk.active && (
+                        <RowDeleteButton
+                          label="取消订阅"
+                          onPress={() => confirmRemoveSubscription(s)}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
                 {subs.length === 0 && (
                   <EmptyState
                     icon="subscriptions"

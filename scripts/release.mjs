@@ -264,6 +264,10 @@ function validateRemoteRelease(tagName) {
 
 function validateUpdaterManifest(tagName, expectedVersion) {
   if (noPublish || dryRun) return
+  if (!releaseHasAsset(tagName, "latest.json")) {
+    info("Skipping updater manifest validation: the release has no latest.json (unsigned build).")
+    return
+  }
   const dir = mkdtempSync(join(tmpdir(), "bubo-updater-"))
   try {
     mut("gh", [
@@ -306,6 +310,21 @@ function minisignKeyId(encodedEnvelope) {
   const raw = payload ? Buffer.from(payload, "base64") : Buffer.alloc(0)
   if (raw.length < 10) fail("Invalid updater minisign envelope.")
   return raw.subarray(2, 10).toString("hex")
+}
+
+function releaseHasAsset(tagName, assetName) {
+  const names = shAllowFailure("gh", [
+    "release",
+    "view",
+    tagName,
+    "--repo",
+    REPO,
+    "--json",
+    "assets",
+    "--jq",
+    ".assets[].name",
+  ])
+  return names.split("\n").includes(assetName)
 }
 
 function validateCask(nextVersion) {

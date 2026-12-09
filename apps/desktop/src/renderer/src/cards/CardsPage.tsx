@@ -6,11 +6,12 @@
  *          Scans are fetched per face with the scan's `updatedAt` in the query key, otherwise
  *          replacing an image would leave the old data URL on screen. Files stay in the
  *          sidecar's folder; nothing here writes to disk. The wallet list groups cards by
- *          bank (heaviest bank first, collapsible) and has two views over the same groups:
- *          列表 (compact rows) and 卡片 (image-first piles, see CardStackList). The chosen
- *          view is remembered per device. There is no page header on purpose: the wallet list
- *          owns the single add action at its foot, and totals are not shown — the route title
- *          comes from the top navigation.
+ *          bank (heaviest bank first, collapsible) and has three views over the same groups:
+ *          列表 (compact rows), 卡片 (image-first piles, see CardStackList) and 卡包 (one
+ *          frosted sleeve per bank, see CardWalletList). The chosen view is remembered per
+ *          device. There is no page header on purpose: the wallet list owns the single add
+ *          action at its foot, and totals are not shown — the route title comes from the top
+ *          navigation.
  */
 
 import { useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
@@ -27,6 +28,7 @@ import { QueryState } from "../components/ui/QueryState"
 import { ScrollArea } from "../components/ui/ScrollArea"
 import { CardVisual, CardScanControls } from "./CardVisual"
 import { CardStackList } from "./CardStackList"
+import { CardWalletList } from "./CardWalletList"
 import { CARD_TYPE_LABEL } from "./labels"
 import { useCardScan } from "./useCardScan"
 import {
@@ -45,14 +47,17 @@ const BRAND_LABEL: Record<CardSummary["brand"], string> = {
   other: "其他",
 }
 
-type WalletView = "list" | "stack"
+type WalletView = "list" | "stack" | "wallet"
 const WALLET_VIEW_STORAGE_KEY = "bubo:cards:wallet-view"
 /** 列表 stays the default: it is the denser view and what existing users expect. */
 const DEFAULT_WALLET_VIEW: WalletView = "list"
 
+const WALLET_VIEWS: readonly WalletView[] = ["list", "stack", "wallet"]
+
 function readWalletView(): WalletView {
   try {
-    return window.localStorage.getItem(WALLET_VIEW_STORAGE_KEY) === "stack" ? "stack" : "list"
+    const stored = window.localStorage.getItem(WALLET_VIEW_STORAGE_KEY)
+    return WALLET_VIEWS.find((view) => view === stored) ?? DEFAULT_WALLET_VIEW
   } catch {
     return DEFAULT_WALLET_VIEW
   }
@@ -163,7 +168,7 @@ export function CardsPage() {
   }
 
   function changeWalletView(next: string) {
-    const view: WalletView = next === "stack" ? "stack" : "list"
+    const view = WALLET_VIEWS.find((candidate) => candidate === next) ?? DEFAULT_WALLET_VIEW
     setWalletView(view)
     rememberWalletView(view)
   }
@@ -249,7 +254,7 @@ export function CardsPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className={`flex shrink-0 flex-col border-r border-[var(--hair-2)] ${
-            walletView === "stack" ? "w-[300px]" : "w-[320px]"
+            walletView === "list" ? "w-[320px]" : "w-[300px]"
           }`}
         >
           <div className="px-5 pb-2 pt-4">
@@ -272,6 +277,7 @@ export function CardsPage() {
               options={[
                 { key: "list", label: "列表" },
                 { key: "stack", label: "卡片" },
+                { key: "wallet", label: "卡包" },
               ]}
             />
           </div>
@@ -290,6 +296,12 @@ export function CardsPage() {
                   collapsedBanks={collapsedBanks}
                   onSelect={selectCard}
                   onToggleBank={toggleBank}
+                />
+              ) : walletView === "wallet" ? (
+                <CardWalletList
+                  groups={grouped}
+                  selectedId={selected == null ? null : String(selected.id)}
+                  onSelect={selectCard}
                 />
               ) : (
                 <div className="px-2 pb-6">

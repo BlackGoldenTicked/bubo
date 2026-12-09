@@ -21,6 +21,13 @@ export type ResolvedTheme = "light" | "dark"
  */
 export type ThemeStyle = "bubo" | "lumno"
 
+/**
+ * Typography preference for the whole UI. "default" keeps whatever face the active
+ * style ships; "plex" pins the bundled IBM Plex Sans; "mono" pins IBM Plex Mono so
+ * every label aligns on the figure grid. Figures keep the mono stack in all three.
+ */
+export type FontFamily = "default" | "plex" | "mono"
+
 /** When true, every money amount renders masked (for demos, screenshots, or onlookers). */
 export const amountsHiddenAtom = atomWithStorage<boolean>("bubo.amountsHidden", false)
 
@@ -35,3 +42,6 @@ export const themePreferenceAtom = atomWithStorage<ThemePreference>("bubo.theme"
 
 /** Style preference applied by `useThemeEffect`; also read by the boot script in index.html. */
 export const themeStyleAtom = atomWithStorage<ThemeStyle>("bubo.style", "bubo")
+
+/** Typography preference applied by `useThemeEffect` as the `data-font` attribute. */
+export const fontFamilyAtom = atomWithStorage<FontFamily>("bubo.font", "default")

@@ -202,6 +202,8 @@ export function installDesktopRuntimeBridge(): void {
     openQuickCapture: () => invokeTauri<void>("open_voice_capture"),
     hideQuickCapture: () => invokeTauri<void>("hide_quick_capture"),
     showMainWindow: () => invokeTauri<void>("show_main_window"),
+    appIcons: () => invokeTauri<Awaited<ReturnType<Window["bubo"]["appIcons"]>>>("app_icons"),
+    setAppIcon: (id) => invokeTauri<void>("set_app_icon", { id }),
     openDownloadPage: async () => {
       const { openUrl } = await import("@tauri-apps/plugin-opener")
       await openUrl("https://github.com/BlackGoldenTicked/bubo/releases/latest")

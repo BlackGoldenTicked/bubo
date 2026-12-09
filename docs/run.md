@@ -151,15 +151,16 @@ pnpm release 0.2.2
 The script bumps root/desktop versions plus Tauri JSON/Cargo versions, runs the
 local checks, commits, pushes `main`, tags `v<version>`, and waits for GitHub
 Actions. The GitHub Release body comes from the tag's generated notes, so there
-is no changelog file to edit first. CI creates the GitHub Release, builds target-native Node sidecars,
-creates Tauri DMG/NSIS installers, signs/notarizes where configured, and uploads
-them. Automatic update discovery is currently disabled: the rename to bubo
+is no changelog file to edit first. CI creates the GitHub Release, builds macOS
+arm64 and x64 artifacts natively (sidecars included), and uploads
+`bubo-<version>-<arch>.dmg`, `.app.zip`, and `SHA256SUMS-macos-<arch>.txt`. Those builds are
+ad-hoc signed and carry no updater artifacts, so release CI needs no secrets
+([ADR 0031](decisions/0031-unsigned-macos-first-release-builds.md)); Windows installers are
+built from source only. Automatic update discovery is currently disabled: the rename to bubo
 removed `plugins.updater.endpoints` because no bubo release repository exists
-yet (ADR 0013). Restore that entry to re-enable the startup prompt and Settings
-update checks; until then, install new releases by downloading the artifact.
-Release CI requires `TAURI_SIGNING_PRIVATE_KEY` and
-`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; retain a secure offline backup of the
-matching bubo updater key.
+yet (ADR 0013). Restore that entry — plus the `APPLE_*` and `TAURI_SIGNING_*` secrets — to
+re-enable the startup prompt and Settings update checks; until then, install new releases by
+downloading the artifact.
 
 Supported release flags include `--dry-run`, `--no-publish`, `--no-cask`,
 `--no-wait`, and `--no-checks`.

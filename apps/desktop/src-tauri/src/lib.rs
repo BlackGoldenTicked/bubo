@@ -13,7 +13,7 @@ use std::{
     },
 };
 use base64::Engine as _;
-use tauri::{Manager, State, WindowEvent};
+use tauri::{Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
@@ -282,6 +282,7 @@ async fn ledger_path(state: State<'_, SidecarState>, id: String) -> Result<Strin
         .map_err(|error| format!("bubo sidecar returned an invalid ledger path: {error}"))
 }
 
+mod appearance;
 mod shell;
 
 #[cfg(target_os = "macos")]
@@ -364,8 +365,17 @@ pub fn run() {
             read_image_preview,
             open_voice_capture,
             hide_quick_capture,
-            show_main_window
+            show_main_window,
+            appearance::app_icons,
+            appearance::set_app_icon
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run bubo Tauri application");
+        .build(tauri::generate_context!())
+        .expect("failed to build bubo Tauri application")
+        .run(|app, event| {
+            // `setup` runs before AppKit finishes launching, and an icon applied there is
+            // overwritten by the bundle icon. Restore only once the app reports ready.
+            if let RunEvent::Ready = event {
+                appearance::restore_icon(app);
+            }
+        });
 }
