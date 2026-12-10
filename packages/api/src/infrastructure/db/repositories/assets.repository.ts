@@ -113,10 +113,14 @@ export function createAssetsRepository(db: Database) {
         .all()
     },
 
-    listLatestSnapshots(input: ListAssetSnapshotsInput = {}): AssetSnapshotWithItem[] {
+    listLatestSnapshots(
+      input: ListAssetSnapshotsInput = {},
+      asOfDate?: string,
+    ): AssetSnapshotWithItem[] {
       const latestId = sql`(
         select s2.id from ${assetSnapshots} s2
         where s2.asset_item_id = ${assetSnapshots.assetItemId}
+        ${asOfDate ? sql`and substr(s2.snapshot_at, 1, 10) <= ${asOfDate}` : sql.empty()}
         order by s2.snapshot_at desc, s2.created_at desc, s2.id desc
         limit 1
       )`

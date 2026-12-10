@@ -32,6 +32,7 @@ import {
   contractPositions,
   currencySettings,
   exchangeRates,
+  insightRuns,
   investmentPositions,
   investmentTransactions,
   loanPaymentOccurrences,
@@ -143,6 +144,7 @@ export abstract class BuboApiBase {
     try {
       // Child tables before parents (FK-safe).
       const tables = [
+        insightRuns,
         cashflowEventTags,
         budgetItemScopes,
         budgetItems,

@@ -54,7 +54,30 @@ import type {
   UpdateInvestmentPositionInput,
   UpsertAssetSnapshotInput,
 } from "@bubo/shared/contracts"
+import { InsightsApi, type InsightProgress } from "./use-cases/insights/insights-api"
+import { createInsightsRepository } from "./infrastructure/db/repositories/insights.repository"
 import { BuboSqliteApi } from "./use-cases/dashboard/dashboard-api"
+
+export {
+  InsightsApi,
+  parseGenerateInsight,
+  parseInsightId,
+  parseInsightSelection,
+  resolveInsight,
+  type GenerateInsightInput,
+  type InsightProgress,
+} from "./use-cases/insights/insights-api"
+
+export { saveInsightOutcome } from "./infrastructure/db/repositories/insights.repository"
+
+export function createInsightsApi(
+  db: Database,
+  ledgerId: string,
+  api: BuboApi,
+  readProgress?: (id: string) => InsightProgress | undefined,
+): InsightsApi {
+  return new InsightsApi(createInsightsRepository(db), ledgerId, api, readProgress)
+}
 
 export { CardsApi } from "./use-cases/cards/cards-api"
 

@@ -60,8 +60,9 @@ async function main(): Promise<void> {
   })
   await ledgerStore.init()
 
+  const settings = new VoiceSettingsStore(requiredEnvironment("BUBO_SIDECAR_USER_DATA_DIR"))
   const voice = new SidecarVoiceService({
-    settings: new VoiceSettingsStore(requiredEnvironment("BUBO_SIDECAR_USER_DATA_DIR")),
+    settings,
     getApi: () => ledgerStore.getApi(),
     trace: new VoiceTraceLog(requiredEnvironment("BUBO_SIDECAR_USER_DATA_DIR")),
   })
@@ -72,7 +73,14 @@ async function main(): Promise<void> {
   })
 
   const handleTrpc = createDesktopTrpcHandler(
-    () => ({ api: ledgerStore.getApi(), ledgers: ledgerStore, voice, cards }),
+    () => ({
+      api: ledgerStore.getApi(),
+      ledgers: ledgerStore,
+      voice,
+      cards,
+      insights: ledgerStore.getInsights(),
+      startInsight: (input) => ledgerStore.startInsight(input, settings.read().llm.apiKey),
+    }),
     "sidecar",
   )
   writeProtocol({ kind: "ready" })

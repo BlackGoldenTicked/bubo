@@ -15,7 +15,17 @@ import Database from "better-sqlite3"
 import { drizzle } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator"
 
-import { createBuboApi, createFrankfurterFxProvider, type BuboApi } from "@bubo/api"
+import {
+  type InsightsApi,
+  type InsightProgress,
+  createInsightsApi,
+  createBuboApi,
+  createFrankfurterFxProvider,
+  resolveInsight,
+  saveInsightOutcome,
+  type BuboApi,
+  type GenerateInsightInput,
+} from "@bubo/api"
 import { seedDefaultCategories, seedPersonalStarterData } from "@bubo/api/default-seed"
 import { schema, type Database as DrizzleDatabase } from "@bubo/db"
 import type { LedgerChangeEvent } from "@bubo/shared/ipc"
@@ -73,6 +83,7 @@ function addDaysKey(dateKey: string, days: number): string {
 export class TauriLedgerStore implements LedgerService {
   private registry: LedgerRegistry | null = null
   private client: Database.Database | null = null
+  private readonly runningInsights = new Map<string, InsightProgress>()
   private drizzleDb: DrizzleDatabase | null = null
   private api: BuboApi | null = null
   private activeFilePath: string | null = null
@@ -224,6 +235,48 @@ export class TauriLedgerStore implements LedgerService {
   getApi(): BuboApi {
     if (this.api == null) this.open(this.activeRecord())
     return this.api!
+  }
+
+  getInsights(): InsightsApi {
+    const db = this.drizzleDb
+    if (!db) throw new Error("账本尚未打开")
+    const ledgerId = this.activeRecord().id
+    return createInsightsApi(db, ledgerId, this.getApi(), (id) =>
+      this.runningInsights.get(`${ledgerId}/${id}`),
+    )
+  }
+
+  async startInsight(input: GenerateInsightInput, apiKey: string) {
+    const ledger = this.activeRecord()
+    const service = this.getInsights()
+    const snapshot = await service.start(input, apiKey)
+    if (snapshot) {
+      const key = `${ledger.id}/${input.id}`
+      const progress: InsightProgress = { reasoning: "", content: "" }
+      this.runningInsights.set(key, progress)
+      void resolveInsight(apiKey, snapshot, undefined, ({ kind, text }) => {
+        progress[kind] += text
+      })
+        .then((outcome) => {
+          if (!this.registry?.ledgers.some((record) => record.id === ledger.id)) return
+          if (this.registry.activeId === ledger.id && this.drizzleDb) {
+            saveInsightOutcome(this.drizzleDb, input.id, outcome)
+            return
+          }
+          // The originating ledger may have been closed while the model was working.
+          const client = new Database(this.resolveFile(ledger.file), { fileMustExist: true })
+          try {
+            saveInsightOutcome(drizzle(client, { schema }), input.id, outcome)
+          } finally {
+            client.close()
+          }
+        })
+        .catch(() => {
+          console.error("[bubo-sidecar] Failed to save AI interpretation", input.id)
+        })
+        .finally(() => this.runningInsights.delete(key))
+    }
+    return service.get(input.id)
   }
 
   getActiveFilePath(): string | null {

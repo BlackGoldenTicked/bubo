@@ -34,6 +34,14 @@ The sidecar owns the connection and ledger lifecycle; the renderer never receive
 shell, filesystem, or raw SQL access. Details and the `window.bubo` contract live in
 [desktop runtime](../../topics/desktop-runtime.md).
 
+## AI Interpretations
+
+The top navigation opens the local preview and report history. A confirmed request
+starts a background job in the Node sidecar so the Tauri IPC remains available.
+The renderer polls the active job for DeepSeek reasoning and readable draft text.
+Partial text stays in memory. The validated report stays with the originating ledger even if the user switches ledgers
+while generation is running. See [ADR 0032](../../decisions/0032-save-ai-interpretation-snapshots-per-ledger.md).
+
 ## Built-In Ledgers
 
 On first launch, `TauriLedgerStore` materializes two SQLite files under the production `com.chaordex.bubo` app-data directory:

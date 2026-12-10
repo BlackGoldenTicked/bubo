@@ -15,6 +15,8 @@ handle used by the Tauri Node sidecar, CLI, and API package.
 ## Schema Areas
 
 - Ledger metadata and settings tables describe the database itself.
+- `insight_runs` stores ledger-local AI interpretation attempts, exact evidence
+  snapshots and validated reports. System reset clears these rows.
 - `cashflow_events` describes past cashflow, including rows materialized from
   imported statements. Import source metadata should live on imported
   cashflow records so the app can deduplicate by source.

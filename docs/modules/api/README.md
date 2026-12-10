@@ -21,6 +21,9 @@ presentation mappers.
 - `packages/api/src/domain/voice/voice-entry-rules.ts` - cashflow draft normalization, plus the category vocabulary: `categories.description` → each category's `示例` (`resolveCategoryExamples`, with `CATEGORY_EXAMPLE_DEFAULTS` for blank descriptions) and the `CATEGORY_KEYWORD_HINTS` / `matchCategoryByKeywords` product-word fallback fed by the same lists.
 - `packages/api/src/domain/voice/llm-pool-rules.ts` - pure Bailian free-tier pool ordering and attempt-chain rules.
 - `packages/api/src/infrastructure/ai/bailian-asr-client.ts` - Bailian (DashScope) ASR client over the OpenAI-compatible endpoint.
+- `packages/api/src/use-cases/insights/` owns evidence snapshots, DeepSeek Flash prompts,
+  evidence reference validation, and ledger-local history. The completion client streams
+  reasoning and draft deltas while only the final validated report is saved. See [ADR 0032](../../decisions/0032-save-ai-interpretation-snapshots-per-ledger.md).
 - `packages/api/src/infrastructure/ai/llm-entry-client.ts` - OpenAI-compatible JSON completion client shared by pool models and DeepSeek; it forwards a provider's `extraBody` verbatim so vendor-specific switches (thinking mode, cache hints) stay at the settings boundary.
 - `packages/api/tests/voice-entry-rules.test.ts` - unit tests for amount, category, and date normalization.
 - `packages/api/tests/voice-intent-rules.test.ts` - unit tests for domain routing, id safety, and prompt-cache stability.

@@ -29,6 +29,7 @@ export {
   contractPositions,
   currencySettings,
   exchangeRates,
+  insightRuns,
   investmentPositions,
   investmentTransactions,
   loanPaymentOccurrences,

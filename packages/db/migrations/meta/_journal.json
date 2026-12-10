@@ -50,6 +50,13 @@
       "when": 1794317726140,
       "tag": "0006_jittery_ben_urich",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796900884337,
+      "tag": "0007_ai_insights",
+      "breakpoints": true
     }
   ]
 }

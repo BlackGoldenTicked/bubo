@@ -706,3 +706,5 @@ export type CardImageRow = typeof cardImages.$inferSelect
 export type CardImageInsert = typeof cardImages.$inferInsert
 export type ExchangeRateRow = typeof exchangeRates.$inferSelect
 export type ExchangeRateInsert = typeof exchangeRates.$inferInsert
+
+export * from "./ai-insights"

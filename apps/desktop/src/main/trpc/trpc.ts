@@ -6,13 +6,15 @@
  */
 
 import { initTRPC } from "@trpc/server"
-import type { BuboApi } from "@bubo/api"
+import type { BuboApi, GenerateInsightInput, InsightsApi } from "@bubo/api"
 import type { CardService } from "./card-service"
 import type { LedgerService } from "./ledger-service"
 import type { VoiceService } from "./voice-service"
 
 export interface TrpcContext {
   api: BuboApi
+  insights: InsightsApi
+  startInsight: (input: GenerateInsightInput) => Promise<ReturnType<InsightsApi["get"]>>
   ledgers: LedgerService
   voice: VoiceService
   cards: CardService

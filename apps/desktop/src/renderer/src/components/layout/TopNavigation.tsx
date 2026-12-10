@@ -12,6 +12,7 @@
 import { Link, useRouterState } from "@tanstack/react-router"
 import { useAtom, useSetAtom } from "jotai"
 import { AppIcon, type AppIconName } from "@bubo/ui"
+import "../../insights/insights.css"
 import { buboPerfLog } from "@/lib/debug/perf"
 import { amountsHiddenAtom, voiceCaptureOpenAtom } from "@/lib/state/uiAtoms"
 import { useVoiceIntentQueue } from "@/lib/voice/useVoiceIntent"
@@ -27,8 +28,9 @@ interface NavItem {
     | "/loans"
     | "/budget"
     | "/cards"
+    | "/ai-insights"
   matches: readonly string[]
-  icon: AppIconName
+  icon: AppIconName | "insight"
 }
 
 const PRIMARY_NAV = [
@@ -40,6 +42,7 @@ const PRIMARY_NAV = [
   { label: "贷款", href: "/loans", matches: ["/loans"], icon: "loans" },
   { label: "预算", href: "/budget", matches: ["/budget"], icon: "budget" },
   { label: "卡片", href: "/cards", matches: ["/cards"], icon: "cards" },
+  { label: "AI 解读", href: "/ai-insights", matches: ["/ai-insights"], icon: "insight" },
 ] as const satisfies readonly NavItem[]
 
 function pathMatches(pathname: string, matches: readonly string[]): boolean {
@@ -75,8 +78,15 @@ export function TopNavigation() {
                 })
               }
               className="no-drag-region bubo-nav__item"
+              data-insight-nav={item.icon === "insight" ? "" : undefined}
             >
-              <AppIcon name={item.icon} size={13} />
+              {item.icon === "insight" ? (
+                <span className="insight-nav-star" aria-hidden="true">
+                  ✦
+                </span>
+              ) : (
+                <AppIcon name={item.icon} size={13} />
+              )}
               {item.label}
             </Link>
           )

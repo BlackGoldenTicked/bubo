@@ -8,7 +8,7 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query"
 import { createTRPCClient } from "@trpc/client"
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query"
-import type { inferRouterOutputs } from "@trpc/server"
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server"
 import type { AppRouter } from "../../../main/trpc/router"
 import { installQueryClientPerfLogger } from "./debug/perf"
 import { ipcTRPCLink } from "./ipc-trpc-link"
@@ -47,3 +47,5 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 })
 
 export type RouterOutputs = inferRouterOutputs<AppRouter>
+
+export type RouterInputs = inferRouterInputs<AppRouter>

@@ -6,7 +6,12 @@
  */
 
 import { TRPCError } from "@trpc/server"
-import type { BuboApi } from "@bubo/api"
+import {
+  parseGenerateInsight,
+  parseInsightId,
+  parseInsightSelection,
+  type BuboApi,
+} from "@bubo/api"
 import type {
   AppendVoiceTraceInput,
   CardImageData,
@@ -58,6 +63,19 @@ async function callApi<T>(
 }
 
 export const appRouter = router({
+  insights: router({
+    preview: publicProcedure
+      .input(parseInsightSelection)
+      .query(({ ctx, input }) => ctx.insights.preview(input)),
+    list: publicProcedure.query(({ ctx }) => ctx.insights.list()),
+    get: publicProcedure.input(parseInsightId).query(({ ctx, input }) => ctx.insights.get(input)),
+    generate: publicProcedure
+      .input(parseGenerateInsight)
+      .mutation(({ ctx, input }) => ctx.startInsight(input)),
+    remove: publicProcedure
+      .input(parseInsightId)
+      .mutation(({ ctx, input }) => ctx.insights.remove(input)),
+  }),
   dashboard: router({
     snapshot: publicProcedure.query(({ ctx }) => callApi(ctx, (api) => api.getDashboardSnapshot())),
   }),
