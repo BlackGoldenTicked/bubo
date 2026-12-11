@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtomValue } from "jotai";
-import { trendTreatmentAtom } from "@/lib/state/uiAtoms";
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
 import { PatternPreset } from "./pattern-preset";
 import { chartHatch } from "./bar-treatment";
 import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
@@ -265,7 +265,7 @@ export function Area({
 
   // Unique IDs for this area
   const uniqueId = useId();
-  const treatment = useAtomValue(trendTreatmentAtom);
+  const treatment = useAtomValue(chartTreatmentAtom);
   const comet = treatment === "comet";
   const ticks = treatment === "ticks";
   const gradientId = `area-gradient-${dataKey}-${uniqueId}`;

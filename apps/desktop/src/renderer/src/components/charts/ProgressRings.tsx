@@ -9,12 +9,15 @@
 
 import { useId, useMemo, useState } from "react"
 import { useAtomValue } from "jotai"
-import { progressRingStyleAtom } from "@/lib/state/uiAtoms"
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms"
 import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
 import { RingChart } from "@/components/charts/bklit/ring-chart"
 import { Ring } from "@/components/charts/bklit/ring"
 
 import { DitherPattern } from "@/components/charts/bklit/dither"
+import { PatternPreset } from "@/components/charts/bklit/pattern-preset"
+
+const RING_HATCHES = ["diagonal-up", "horizontal", "vertical", "diagonal-down"] as const
 
 export interface ProgressRingItem {
   id: string
@@ -40,7 +43,9 @@ export function ProgressRings({
   formatSummary,
 }: Props) {
   const theme = useChartTheme()
-  const style = useAtomValue(progressRingStyleAtom)
+  const style = useAtomValue(chartTreatmentAtom)
+  const patterned = style === "patterned"
+  const ticks = style === "ticks"
   const comet = style === "comet"
   const uid = useId().replace(/:/g, "")
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
@@ -88,11 +93,22 @@ export function ProgressRings({
           {comet &&
             ringData.map((ring, idx) => (
               <DitherPattern
-                key={capped[idx].id}
+                key={capped[idx]!.id}
                 id={`${uid}-ring-${idx}`}
                 kind="angular"
                 color={ring.color}
                 span={(Math.PI * 2 * ring.value) / ring.maxValue}
+              />
+            ))}
+          {(patterned || ticks) &&
+            ringData.map((ring, idx) => (
+              <PatternPreset
+                key={capped[idx]!.id}
+                id={`${uid}-ring-${idx}`}
+                preset={ticks ? "vertical" : RING_HATCHES[idx % RING_HATCHES.length]!}
+                strokeWidth={ticks ? 2.2 : 1.25}
+                color={ring.color}
+                tileBackground={`color-mix(in oklab, ${ring.color} 18%, transparent)`}
               />
             ))}
           {ringData.map((ring, idx) => (
@@ -100,8 +116,8 @@ export function ProgressRings({
               key={capped[idx]!.id}
               index={idx}
               color={ring.color}
-              fill={comet ? `url(#${uid}-ring-${idx})` : undefined}
-              showGlow={!comet}
+              fill={style !== "solid" ? `url(#${uid}-ring-${idx})` : undefined}
+              showGlow={style === "solid"}
               lineCap={theme.style === "minimal" ? "butt" : "round"}
             />
           ))}

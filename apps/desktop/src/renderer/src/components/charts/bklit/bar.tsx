@@ -5,7 +5,7 @@ import type { Transition } from "motion/react";
 import { m } from "motion/react";
 import { memo, useId, useMemo } from "react";
 import { useAtomValue } from "jotai";
-import { barTreatmentAtom } from "@/lib/state/uiAtoms";
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
 import { renderBarTreatment } from "./bar-treatment";
 import { barDepthAndRise, barDepthMaxDepth } from "./bar-depth-geometry";
 import {
@@ -809,7 +809,7 @@ const BarInner = memo(function BarInner({
 
   const animating = animate && !isLoaded;
 
-  const treatment = useAtomValue(barTreatmentAtom);
+  const treatment = useAtomValue(chartTreatmentAtom);
   const ditherConfig = useMemo(() => resolveDither(dither), [dither]);
   const ditherFrom = typeof dither === "object" ? dither.from : undefined;
   const ditherTo = typeof dither === "object" ? dither.to : undefined;

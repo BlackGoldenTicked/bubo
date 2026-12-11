@@ -8,13 +8,14 @@
 
 import { useId, useMemo, useState } from "react"
 import { useAtomValue } from "jotai"
-import { donutStyleAtom } from "@/lib/state/uiAtoms"
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms"
 import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
 import { PieChart } from "@/components/charts/bklit/pie-chart"
 import { PieSlice } from "@/components/charts/bklit/pie-slice"
 import { PieCenter } from "@/components/charts/bklit/pie-center"
 
 import { PatternPreset } from "@/components/charts/bklit/pattern-preset"
+import { DitherPattern } from "@/components/charts/bklit/dither"
 import { PieTicks } from "@/components/charts/bklit/pie-ticks"
 
 const HATCHES = ["diagonal-up", "horizontal", "vertical", "diagonal-down"] as const
@@ -50,10 +51,11 @@ export function CategoryDonut({
   usePaletteColors = false,
 }: Props) {
   const theme = useChartTheme()
-  const style = useAtomValue(donutStyleAtom)
+  const style = useAtomValue(chartTreatmentAtom)
   const uid = useId().replace(/:/g, "")
   const patterned = style === "patterned"
   const ticks = style === "ticks"
+  const comet = style === "comet"
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
   const items = useMemo(
@@ -123,11 +125,23 @@ export function CategoryDonut({
         {patterned &&
           pieData.map((slice, index) => (
             <PatternPreset
-              key={items[index].id}
+              key={items[index]!.id}
               id={`${uid}-slice-${index}`}
-              preset={HATCHES[index % HATCHES.length]}
+              preset={HATCHES[index % HATCHES.length]!}
               strokeWidth={1.25}
               color={slice.color}
+            />
+          ))}
+        {comet &&
+          pieData.map((slice, index) => (
+            <DitherPattern
+              key={items[index]!.id}
+              id={`${uid}-dither-${index}`}
+              kind="radial"
+              color={slice.color}
+              from={0.2}
+              to={1}
+              cell={3}
             />
           ))}
         {ticks ? (
@@ -138,9 +152,15 @@ export function CategoryDonut({
               key={items[index]!.id}
               index={index}
               color={slice.color}
-              fill={patterned ? `url(#${uid}-slice-${index})` : undefined}
+              fill={
+                patterned
+                  ? `url(#${uid}-slice-${index})`
+                  : comet
+                    ? `url(#${uid}-dither-${index})`
+                    : undefined
+              }
               hoverEffect={theme.style === "minimal" ? "none" : "translate"}
-              showGlow={theme.style === "rich"}
+              showGlow={theme.style === "rich" && !comet}
             />
           ))
         )}

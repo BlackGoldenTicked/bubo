@@ -4,7 +4,7 @@ import type { Transition } from "motion/react";
 import { m } from "motion/react";
 import { Fragment, useId, useMemo } from "react";
 import { useAtomValue } from "jotai";
-import { barTreatmentAtom } from "@/lib/state/uiAtoms";
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
 import { renderBarTreatment } from "./bar-treatment";
 import { chartCssVars, useChart, useYScale } from "./chart-context";
 import { useChartLegendHover } from "./chart-legend-hover";
@@ -122,7 +122,7 @@ export function SeriesBar({
   yAxisId,
 }: SeriesBarProps) {
   const yScale = useYScale(yAxisId);
-  const treatment = useAtomValue(barTreatmentAtom);
+  const treatment = useAtomValue(chartTreatmentAtom);
   const idPrefix = useId().replace(/:/g, "");
   const {
     data,

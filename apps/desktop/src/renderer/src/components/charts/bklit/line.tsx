@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtomValue } from "jotai";
-import { trendTreatmentAtom } from "@/lib/state/uiAtoms";
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
 import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
 import { type CurveFactory, curveNatural } from "d3-shape";
 
@@ -537,7 +537,7 @@ export function Line({
     yScale,
   });
 
-  const treatment = useAtomValue(trendTreatmentAtom);
+  const treatment = useAtomValue(chartTreatmentAtom);
   const ticks = treatment === "ticks";
   const comet = treatment === "comet";
   const pulseMode = resolveLinePulseMode(chartPhase, loading, loadingPulseMode);

@@ -6,7 +6,7 @@
  */
 
 import { Fragment } from "react"
-import type { CartesianTreatment } from "@/lib/state/uiAtoms"
+import type { ChartTreatment } from "@/lib/state/uiAtoms"
 import { barDitherPath, type BarRect } from "./dither/dither-core"
 import { renderPatternPreset } from "./pattern-preset"
 
@@ -23,7 +23,7 @@ export function renderBarTreatment({
   geometry,
   seriesIndex,
 }: {
-  treatment: CartesianTreatment
+  treatment: ChartTreatment
   id: string
   color: string
   geometry: BarRect

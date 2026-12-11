@@ -6,17 +6,13 @@
  *          without remounting charts or touching persisted financial data.
  */
 
-import { Segmented } from "@bubo/ui"
 import { useAtom } from "jotai"
 import {
-  barTreatmentAtom,
   chartPaletteAtom,
   chartStyleAtom,
-  donutStyleAtom,
-  progressRingStyleAtom,
-  trendTreatmentAtom,
-  type CartesianTreatment,
+  chartTreatmentAtom,
   type ChartStyle,
+  type ChartTreatment,
 } from "@/lib/state/uiAtoms"
 import { CHART_PALETTES, CHART_STYLES, useChartTheme } from "@/lib/chartTheme"
 import { AreaChart } from "../components/charts/bklit/area-chart"
@@ -59,40 +55,27 @@ const PREVIEW_BAR_DATA = [
   { label: "4月", income: 82, expense: 41 },
 ]
 
-const CARTESIAN_OPTIONS = [
-  { key: "solid", label: "实色" },
-  { key: "patterned", label: "线纹" },
-  { key: "ticks", label: "刻度" },
-  { key: "comet", label: "彗星" },
-] satisfies { key: CartesianTreatment; label: string }[]
-
-function TreatmentTabs({
-  chart,
-  label,
-  value,
-  onChange,
-}: {
-  chart: "bar" | "trend"
-  label: string
-  value: CartesianTreatment
-  onChange: (value: CartesianTreatment) => void
-}) {
-  const options = CARTESIAN_OPTIONS.map(({ key, label }) => ({ key: `${chart}-${key}`, label }))
-  return (
-    <Segmented
-      aria-label={label}
-      options={options}
-      value={`${chart}-${value}`}
-      onChange={(key) => {
-        const option = CARTESIAN_OPTIONS.find((item) => `${chart}-${item.key}` === key)
-        if (option) onChange(option.key)
-      }}
-    />
-  )
+const TREATMENT_LABELS: Record<ChartTreatment, string> = {
+  solid: "实色",
+  patterned: "线纹",
+  ticks: "刻度",
+  comet: "彗星",
 }
 
-const DONUT_LABEL = { solid: "实色", patterned: "线纹", ticks: "刻度" } as const
-const RING_LABEL = { solid: "实色", comet: "彗星" } as const
+const TREATMENT_VALUES: Record<string, ChartTreatment> = {
+  实色: "solid",
+  线纹: "patterned",
+  刻度: "ticks",
+  彗星: "comet",
+}
+
+const TREATMENT_HINTS: Record<ChartTreatment, string> = {
+  solid: "柱状、折线、圆环与进度环统一使用纯净实色",
+  patterned: "所有图表统一使用斜线与横竖线纹填充",
+  ticks: "所有图表统一使用刻度切片与条纹样式",
+  comet: "所有图表统一使用像素抖动渐隐质感",
+}
+
 const PREVIEW_DONUT = [
   { id: "food", label: "餐饮", value: 44 },
   { id: "house", label: "居住", value: 28 },
@@ -108,10 +91,7 @@ const PREVIEW_RINGS = [
 export function ChartAppearanceSection() {
   const [palette, setPalette] = useAtom(chartPaletteAtom)
   const [style, setStyle] = useAtom(chartStyleAtom)
-  const [barTreatment, setBarTreatment] = useAtom(barTreatmentAtom)
-  const [trendTreatment, setTrendTreatment] = useAtom(trendTreatmentAtom)
-  const [donutStyle, setDonutStyle] = useAtom(donutStyleAtom)
-  const [ringStyle, setRingStyle] = useAtom(progressRingStyleAtom)
+  const [treatment, setTreatment] = useAtom(chartTreatmentAtom)
   const theme = useChartTheme()
   const activeStyleMeta = CHART_STYLES.find((item) => item.id === style) ?? CHART_STYLES[0]!
 
@@ -125,42 +105,11 @@ export function ChartAppearanceSection() {
         />
       </Row>
 
-      <Row label="柱状图">
-        <TreatmentTabs
-          chart="bar"
-          label="柱状图样式"
-          value={barTreatment}
-          onChange={setBarTreatment}
-        />
-      </Row>
-      <Row label="折线／面积图">
-        <TreatmentTabs
-          chart="trend"
-          label="折线与面积图样式"
-          value={trendTreatment}
-          onChange={setTrendTreatment}
-        />
-      </Row>
-      <Row label="分类圆环">
+      <Row label="图形质感" sub={TREATMENT_HINTS[treatment] ?? TREATMENT_HINTS.solid}>
         <SegTabs
-          opts={Object.values(DONUT_LABEL)}
-          val={DONUT_LABEL[donutStyle] ?? DONUT_LABEL.solid}
-          onChange={(label) =>
-            setDonutStyle(
-              label === DONUT_LABEL.patterned
-                ? "patterned"
-                : label === DONUT_LABEL.ticks
-                  ? "ticks"
-                  : "solid",
-            )
-          }
-        />
-      </Row>
-      <Row label="进度环">
-        <SegTabs
-          opts={Object.values(RING_LABEL)}
-          val={RING_LABEL[ringStyle] ?? RING_LABEL.solid}
-          onChange={(label) => setRingStyle(label === RING_LABEL.comet ? "comet" : "solid")}
+          opts={["实色", "线纹", "刻度", "彗星"]}
+          val={TREATMENT_LABELS[treatment] ?? TREATMENT_LABELS.solid}
+          onChange={(value) => setTreatment(TREATMENT_VALUES[value] ?? "solid")}
         />
       </Row>
       <div className="border-t border-[var(--hair-2)] py-3.5">
