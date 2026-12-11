@@ -7,10 +7,14 @@
  *          raw-sum "Total" default.
  */
 
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
+import { useAtomValue } from "jotai"
+import { progressRingStyleAtom } from "@/lib/state/uiAtoms"
 import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
-import { RingChart } from "./bklit/ring-chart"
-import { Ring } from "./bklit/ring"
+import { RingChart } from "@/components/charts/bklit/ring-chart"
+import { Ring } from "@/components/charts/bklit/ring"
+
+import { DitherPattern } from "@/components/charts/bklit/dither"
 
 export interface ProgressRingItem {
   id: string
@@ -36,6 +40,9 @@ export function ProgressRings({
   formatSummary,
 }: Props) {
   const theme = useChartTheme()
+  const style = useAtomValue(progressRingStyleAtom)
+  const comet = style === "comet"
+  const uid = useId().replace(/:/g, "")
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
   const capped = useMemo(
@@ -44,8 +51,7 @@ export function ProgressRings({
         ...item,
         safeMax: Math.max(item.maxValue, 0.01),
         pct: item.maxValue > 0 ? Math.round((item.value / item.maxValue) * 100) : 0,
-        resolvedColor:
-          theme.palette === "bubo" && item.color ? item.color : chartSeriesColor(idx),
+        resolvedColor: theme.palette === "bubo" && item.color ? item.color : chartSeriesColor(idx),
       })),
     [items, theme.palette],
   )
@@ -54,7 +60,7 @@ export function ProgressRings({
 
   const ringData = capped.map((item) => ({
     label: item.label,
-    value: Math.min(item.value, item.safeMax),
+    value: Math.max(0, Math.min(item.value, item.safeMax)),
     maxValue: item.safeMax,
     color: item.resolvedColor,
   }))
@@ -69,6 +75,7 @@ export function ProgressRings({
     <div className="bklit-chart-surface flex items-center gap-4">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <RingChart
+          key={style}
           data={ringData}
           size={size}
           strokeWidth={strokeWidth}
@@ -78,11 +85,23 @@ export function ProgressRings({
           onHoverChange={setHoveredIndex}
           animationDuration={theme.animationDuration}
         >
+          {comet &&
+            ringData.map((ring, idx) => (
+              <DitherPattern
+                key={capped[idx].id}
+                id={`${uid}-ring-${idx}`}
+                kind="angular"
+                color={ring.color}
+                span={(Math.PI * 2 * ring.value) / ring.maxValue}
+              />
+            ))}
           {ringData.map((ring, idx) => (
             <Ring
               key={capped[idx]!.id}
               index={idx}
               color={ring.color}
+              fill={comet ? `url(#${uid}-ring-${idx})` : undefined}
+              showGlow={!comet}
               lineCap={theme.style === "minimal" ? "butt" : "round"}
             />
           ))}

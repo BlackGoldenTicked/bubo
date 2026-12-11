@@ -4,6 +4,9 @@ import type { ScaleBand as D3ScaleBand } from "d3-scale";
 import type { Transition } from "motion/react";
 import { m } from "motion/react";
 import { memo, useId, useMemo } from "react";
+import { useAtomValue } from "jotai";
+import { barTreatmentAtom } from "@/lib/state/uiAtoms";
+import { renderBarTreatment } from "./bar-treatment";
 import { barDepthAndRise, barDepthMaxDepth } from "./bar-depth-geometry";
 import {
   type BarValueLabelOrientation,
@@ -806,6 +809,7 @@ const BarInner = memo(function BarInner({
 
   const animating = animate && !isLoaded;
 
+  const treatment = useAtomValue(barTreatmentAtom);
   const ditherConfig = useMemo(() => resolveDither(dither), [dither]);
   const ditherFrom = typeof dither === "object" ? dither.from : undefined;
   const ditherTo = typeof dither === "object" ? dither.to : undefined;
@@ -865,10 +869,12 @@ const BarInner = memo(function BarInner({
     isHorizontal,
     stroke,
   ]);
+  const paintId = (index: number) => `${ditherIdBase}-style-${index}`;
+  const useTreatment = !pattern && !ditherConfig && treatment !== "solid";
   const barPaint = (bar: (typeof geometries)[number]) => {
     const base = bar.fill ?? fill;
     if (!ditherConfig) {
-      return { fill: base, pattern };
+      return { fill: useTreatment ? `url(#${paintId(bar.index)})` : base, pattern };
     }
     return {
       fill: ditherTint(base, ditherConfig.tint),
@@ -879,6 +885,15 @@ const BarInner = memo(function BarInner({
   return (
     <g className={`bar-series-${uniqueId}`}>
       {ditherDefs}
+      {useTreatment && geometries.map((bar) => {
+        const rect = { x: bar.x, y: bar.y, width: bar.width, height: bar.height };
+        const base = bar.fill ?? fill;
+        return renderBarTreatment({
+          treatment, id: paintId(bar.index), color: base.startsWith("url(") ? (stroke ?? chartCssVars.linePrimary) : base,
+          geometry: { ...rect, dense: denseEdge(rect, bar.growOrigin, isHorizontal) },
+          seriesIndex,
+        });
+      })}
       {geometries.map((bar) => {
         const paint = barPaint(bar);
         const isFaded =

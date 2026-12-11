@@ -42,6 +42,7 @@ interface PointAt {
 }
 
 interface MarkerStyle {
+  shape?: SeriesPointMarkerStyle["shape"];
   fill: string;
   stroke: string;
   strokeWidth: number;
@@ -53,6 +54,7 @@ interface MarkerStyle {
 
 export function SeriesMarkers({
   dataKey,
+  shape,
   fill,
   stroke,
   strokeWidth = 2,
@@ -161,6 +163,7 @@ export function SeriesMarkers({
   // can be cheaply re-rendered on hover without re-creating the spread.
   const markerStyle = useMemo<MarkerStyle>(
     () => ({
+      shape,
       fill: resolvedFill,
       stroke: resolvedStroke,
       strokeWidth,
@@ -170,6 +173,7 @@ export function SeriesMarkers({
       radius,
     }),
     [
+      shape,
       resolvedFill,
       resolvedStroke,
       strokeWidth,

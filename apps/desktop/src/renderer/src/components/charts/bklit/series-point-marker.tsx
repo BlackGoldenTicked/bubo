@@ -5,6 +5,7 @@ import { memo, useLayoutEffect, useRef } from "react";
 import { DEFAULT_ANIMATION_EASING } from "./animation";
 
 export interface SeriesPointMarkerStyle {
+  shape?: "circle" | "tick";
   /** Fill color for the inner circle */
   fill?: string;
   /** Outer ring stroke color. Default: same as `fill` */
@@ -35,6 +36,7 @@ export interface SeriesPointMarkerStyle {
 }
 
 interface MarkerCirclesProps {
+  shape?: SeriesPointMarkerStyle["shape"];
   fill?: string;
   stroke?: string;
   strokeWidth: number;
@@ -45,6 +47,7 @@ interface MarkerCirclesProps {
 }
 
 function MarkerCircles({
+  shape,
   fill,
   stroke,
   strokeWidth,
@@ -54,6 +57,9 @@ function MarkerCircles({
   radius,
 }: MarkerCirclesProps) {
   const resolvedStroke = stroke ?? fill ?? "currentColor";
+  if (shape === "tick") {
+    return <line x1={0} x2={0} y1={-radius} y2={radius} stroke={resolvedStroke} strokeWidth={Math.max(1, strokeWidth)} strokeLinecap="round" />;
+  }
   const resolvedOutlineColor = outlineColor ?? resolvedStroke;
   const ringOuter = strokeWidth > 0 ? radius + ringGap + strokeWidth : radius;
   const outlineRadius = outlineWidth > 0 ? ringOuter + outlineWidth / 2 : 0;
@@ -95,6 +101,7 @@ export const StaticSeriesPointMarker = memo(function StaticSeriesPointMarker({
   cx,
   cy,
   scale = 1,
+  shape,
   fill,
   stroke,
   strokeWidth = 2,
@@ -106,12 +113,13 @@ export const StaticSeriesPointMarker = memo(function StaticSeriesPointMarker({
   // Plain dot (no ring / outline): one positioned circle instead of a
   // translated group, halving DOM nodes for large scatter plots. Scaling a
   // lone circle about its centre is the same as scaling its radius.
-  if (strokeWidth <= 0 && outlineWidth <= 0) {
+  if (shape !== "tick" && strokeWidth <= 0 && outlineWidth <= 0) {
     return <circle cx={cx} cy={cy} fill={fill} r={radius * scale} />;
   }
   return (
     <g transform={`translate(${cx}, ${cy}) scale(${scale})`}>
       <MarkerCircles
+          shape={shape}
         fill={fill}
         outlineColor={outlineColor}
         outlineWidth={outlineWidth}
@@ -159,6 +167,7 @@ export function SeriesPointMarker({
   revealDelay,
   revealEpoch,
   enterDuration,
+  shape,
   fill,
   stroke,
   strokeWidth = 2,
@@ -206,6 +215,7 @@ export function SeriesPointMarker({
         style={MARKER_ENTERED_STYLE}
       >
         <MarkerCircles
+          shape={shape}
           fill={fill}
           outlineColor={outlineColor}
           outlineWidth={outlineWidth}

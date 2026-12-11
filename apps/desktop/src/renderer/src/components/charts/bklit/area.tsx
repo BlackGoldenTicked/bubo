@@ -1,5 +1,10 @@
 "use client";
 
+import { useAtomValue } from "jotai";
+import { trendTreatmentAtom } from "@/lib/state/uiAtoms";
+import { PatternPreset } from "./pattern-preset";
+import { chartHatch } from "./bar-treatment";
+import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
 import { type CurveFactory, curveMonotoneX } from "d3-shape";
 
 import { useCallback, useId, useMemo, useRef, useState } from "react";
@@ -260,19 +265,24 @@ export function Area({
 
   // Unique IDs for this area
   const uniqueId = useId();
+  const treatment = useAtomValue(trendTreatmentAtom);
+  const comet = treatment === "comet";
+  const ticks = treatment === "ticks";
   const gradientId = `area-gradient-${dataKey}-${uniqueId}`;
   const strokeGradientId = `area-stroke-gradient-${dataKey}-${uniqueId}`;
   const edgeMaskId = `area-edge-mask-${dataKey}-${uniqueId}`;
   const edgeGradientId = `${edgeMaskId}-gradient`;
 
   const isPatternFill = fill.startsWith("url(");
-  const ditherConfig = useMemo(() => resolveDither(dither), [dither]);
+  const ditherConfig = useMemo(() => resolveDither(dither ?? comet), [dither, comet]);
+  const useHatch = treatment === "patterned" && !isPatternFill && !ditherConfig;
+  const hatchId = `${gradientId}-hatch`;
   const ditherRelative =
     typeof dither === "object" ? (dither.relative ?? 0.35) : 0.35;
   const ditherClipId = `area-dither-clip-${dataKey}-${uniqueId}`;
   const solidFillOpacity = ditherConfig ? ditherConfig.tint : fillOpacity;
   const showSolidFill = isPatternFill || solidFillOpacity > 0;
-  const showAreaFill = showSolidFill || ditherConfig !== null;
+  const showAreaFill = showSolidFill || useHatch || ditherConfig !== null;
   const areaFill = isPatternFill ? fill : `url(#${gradientId})`;
 
   // Resolved stroke color (defaults to fill; pattern URLs need a real color)
@@ -395,6 +405,7 @@ export function Area({
       {showFill && showSolidFill ? (
         <path d={areaPathD} fill={areaFill} />
       ) : null}
+      {showFill && useHatch && <path d={areaPathD} fill={`url(#${hatchId})`} />}
       {showFill && ditherPathD ? (
         <g data-slot="area-dither" pointerEvents="none">
           <clipPath id={ditherClipId}>
@@ -446,6 +457,7 @@ export function Area({
 
   return (
     <>
+      {useHatch && <PatternPreset id={hatchId} preset={chartHatch(seriesIndex)} color={resolvedStroke} opacity={0.55} strokeWidth={1.25} />}
       <AreaGradientDefs
         edgeGradientId={edgeGradientId}
         edgeMaskId={edgeMaskId}
@@ -484,15 +496,18 @@ export function Area({
         strokeWidth={strokeWidth}
       />
 
-      {showMarkers && showSeriesContent ? (
+      {(showMarkers || ticks) && showSeriesContent ? (
         <SeriesMarkers
           animate={animate}
           dataKey={dataKey}
+          {...(ticks ? { shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const : {})}
           {...markers}
           fill={markers?.fill ?? resolvedStroke}
           stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
         />
       ) : null}
+
+      {comet && showSeriesStroke && <LineSeriesTerminalMarker dataKey={dataKey} yAxisId={yAxisId} stroke={resolvedStroke} radius={3} />}
 
       {sweepLoading ? (
         <LineLoadingSweep

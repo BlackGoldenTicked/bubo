@@ -11,8 +11,13 @@ import { useEffect, useId, useState, type ReactNode } from "react"
 import { useAtom } from "jotai"
 import { AppIcon, Modal, ModalBody, ModalHeader, ModalHeading } from "@bubo/ui"
 import { Row, SegTabs, SettingsGroup } from "./components"
-import { fontFamilyAtom, themePreferenceAtom, themeStyleAtom } from "@/lib/state/uiAtoms"
-import type { FontFamily, ThemePreference, ThemeStyle } from "@/lib/state/uiAtoms"
+import {
+  fontFamilyAtom,
+  saveAnimationAtom,
+  themePreferenceAtom,
+  themeStyleAtom,
+} from "@/lib/state/uiAtoms"
+import type { FontFamily, SaveAnimation, ThemePreference, ThemeStyle } from "@/lib/state/uiAtoms"
 import { reportActionError } from "@/lib/reportError"
 
 type Gallery = Awaited<ReturnType<Window["bubo"]["appIcons"]>>
@@ -54,6 +59,18 @@ const FONT_VALUES: Record<string, FontFamily> = {
   等宽: "mono",
 }
 
+const SAVE_ANIMATION_LABELS: Record<SaveAnimation, string> = {
+  owl: "ASCII 雪鸮",
+  "pixel-sand": "像素流沙",
+  none: "关闭",
+}
+
+const SAVE_ANIMATION_VALUES: Record<string, SaveAnimation> = {
+  "ASCII 雪鸮": "owl",
+  像素流沙: "pixel-sand",
+  关闭: "none",
+}
+
 /** Tiles shown per modal row; six keeps a 520px dialog on a three-row grid. */
 const GRID_COLUMNS = 6
 
@@ -61,6 +78,7 @@ export function AppearanceSection() {
   const [font, setFont] = useAtom(fontFamilyAtom)
   const [theme, setTheme] = useAtom(themePreferenceAtom)
   const [style, setStyle] = useAtom(themeStyleAtom)
+  const [saveAnimation, setSaveAnimation] = useAtom(saveAnimationAtom)
   const [gallery, setGallery] = useState<Gallery | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -119,6 +137,13 @@ export function AppearanceSection() {
           opts={["默认", "IBM Plex", "等宽"]}
           val={FONT_LABELS[font]}
           onChange={(value) => setFont(FONT_VALUES[value] ?? "default")}
+        />
+      </Row>
+      <Row label="保存动效" sub="保存表单或批量流水时的关闭动画，配色同步图表主题">
+        <SegTabs
+          opts={["ASCII 雪鸮", "像素流沙", "关闭"]}
+          val={SAVE_ANIMATION_LABELS[saveAnimation]}
+          onChange={(value) => setSaveAnimation(SAVE_ANIMATION_VALUES[value] ?? "owl")}
         />
       </Row>
       <Row

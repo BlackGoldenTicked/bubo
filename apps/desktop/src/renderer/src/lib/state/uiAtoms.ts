@@ -70,3 +70,27 @@ export const chartPaletteAtom = atomWithStorage<ChartPalette>("bubo.chartPalette
 
 /** Chart visual style applied by `useThemeEffect` as `data-chart-style`. */
 export const chartStyleAtom = atomWithStorage<ChartStyle>("bubo.chartStyle", "rich")
+
+/** Closing animation played after saving a modal form or voice batch. */
+export type SaveAnimation = "owl" | "pixel-sand" | "none"
+
+/** Persisted save animation choice read by `ParticleDissolve` and configured in Settings. */
+export const saveAnimationAtom = atomWithStorage<SaveAnimation>("bubo.saveAnimation", "owl")
+
+/** Polar chart treatments are independent of the palette and Cartesian drawing style. */
+export type DonutStyle = "solid" | "patterned" | "ticks"
+export type ProgressRingStyle = "solid" | "comet"
+
+export const donutStyleAtom = atomWithStorage<DonutStyle>("bubo.donutStyle", "solid")
+export const progressRingStyleAtom = atomWithStorage<ProgressRingStyle>(
+  "bubo.progressRingStyle",
+  "solid",
+)
+
+export type CartesianTreatment = "solid" | "patterned" | "ticks" | "comet"
+
+export const barTreatmentAtom = atomWithStorage<CartesianTreatment>("bubo.barTreatment", "solid")
+export const trendTreatmentAtom = atomWithStorage<CartesianTreatment>(
+  "bubo.trendTreatment",
+  "solid",
+)

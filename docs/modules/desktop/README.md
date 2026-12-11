@@ -34,6 +34,15 @@ The sidecar owns the connection and ledger lifecycle; the renderer never receive
 shell, filesystem, or raw SQL access. Details and the `window.bubo` contract live in
 [desktop runtime](../../topics/desktop-runtime.md).
 
+## Chart Appearance
+
+设置 → 图表风格 keeps the palette, Cartesian drawing style, category donut style,
+progress ring style, bar treatment, and line/area treatment as independent local preferences. Category donuts share
+solid, patterned, and tick treatments. Budget and loan progress rings share
+solid and comet treatments. Categorical and composed bars, lines, and areas support
+solid, patterned, ticks, and comet treatments. The settings preview uses the same interactive chart
+components as the other pages.
+
 ## AI Interpretations
 
 The top navigation opens the local preview and report history. A confirmed request

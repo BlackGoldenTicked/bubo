@@ -6,11 +6,19 @@
  *          when the "bubo" palette is selected.
  */
 
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
+import { useAtomValue } from "jotai"
+import { donutStyleAtom } from "@/lib/state/uiAtoms"
 import { chartSeriesColor, useChartTheme } from "@/lib/chartTheme"
-import { PieChart } from "./bklit/pie-chart"
-import { PieSlice } from "./bklit/pie-slice"
-import { PieCenter } from "./bklit/pie-center"
+import { PieChart } from "@/components/charts/bklit/pie-chart"
+import { PieSlice } from "@/components/charts/bklit/pie-slice"
+import { PieCenter } from "@/components/charts/bklit/pie-center"
+
+import { PatternPreset } from "@/components/charts/bklit/pattern-preset"
+import { PieTicks } from "@/components/charts/bklit/pie-ticks"
+
+const HATCHES = ["diagonal-up", "horizontal", "vertical", "diagonal-down"] as const
+const FOREGROUND_STEPS = [92, 68, 48, 32, 22]
 
 export interface DonutSegment {
   id: string
@@ -42,6 +50,10 @@ export function CategoryDonut({
   usePaletteColors = false,
 }: Props) {
   const theme = useChartTheme()
+  const style = useAtomValue(donutStyleAtom)
+  const uid = useId().replace(/:/g, "")
+  const patterned = style === "patterned"
+  const ticks = style === "ticks"
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
   const items = useMemo(
@@ -62,17 +74,24 @@ export function CategoryDonut({
 
   const pieData = useMemo(
     () =>
-      items.map((item) => ({
+      items.map((item, index) => ({
         label: item.label,
         value: item.value,
-        color: item.resolvedColor,
+        color: ticks
+          ? `color-mix(in oklch, var(--ink) ${FOREGROUND_STEPS[index % FOREGROUND_STEPS.length]}%, transparent)`
+          : item.resolvedColor,
       })),
-    [items],
+    [items, ticks],
   )
 
   if (items.length === 0 || total <= 0) return null
 
-  const innerRadius = Math.round((size / 2 - 12) * innerRadiusRatio)
+  const outerRadius = size / 2 - 6
+  const innerRadius = ticks
+    ? Math.min(72, Math.round(outerRadius * 0.78))
+    : patterned
+      ? Math.min(60, Math.round(outerRadius * 0.78))
+      : Math.round((size / 2 - 12) * innerRadiusRatio)
   const activeItem =
     hoveredIndex != null
       ? items[hoveredIndex]
@@ -91,24 +110,40 @@ export function CategoryDonut({
       }}
     >
       <PieChart
+        key={style}
         data={pieData}
         size={size}
         innerRadius={innerRadius}
-        padAngle={items.length > 1 ? 0.025 : 0}
-        cornerRadius={theme.style === "minimal" ? 2 : 4}
+        padAngle={items.length > 1 && !ticks ? (patterned ? 0.03 : 0.025) : 0}
+        cornerRadius={!patterned && theme.style === "minimal" ? 2 : 4}
         hoverOffset={6}
         hoveredIndex={hoveredIndex}
         onHoverChange={setHoveredIndex}
       >
-        {pieData.map((slice, index) => (
-          <PieSlice
-            key={items[index]!.id}
-            index={index}
-            color={slice.color}
-            hoverEffect={theme.style === "minimal" ? "none" : "translate"}
-            showGlow={theme.style === "rich"}
-          />
-        ))}
+        {patterned &&
+          pieData.map((slice, index) => (
+            <PatternPreset
+              key={items[index].id}
+              id={`${uid}-slice-${index}`}
+              preset={HATCHES[index % HATCHES.length]}
+              strokeWidth={1.25}
+              color={slice.color}
+            />
+          ))}
+        {ticks ? (
+          <PieTicks hoverEffect="tick" />
+        ) : (
+          pieData.map((slice, index) => (
+            <PieSlice
+              key={items[index]!.id}
+              index={index}
+              color={slice.color}
+              fill={patterned ? `url(#${uid}-slice-${index})` : undefined}
+              hoverEffect={theme.style === "minimal" ? "none" : "translate"}
+              showGlow={theme.style === "rich"}
+            />
+          ))
+        )}
         <PieCenter>
           {() => {
             const label = activeItem ? activeItem.label : centerLabel

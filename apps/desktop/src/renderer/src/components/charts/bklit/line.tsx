@@ -1,5 +1,8 @@
 "use client";
 
+import { useAtomValue } from "jotai";
+import { trendTreatmentAtom } from "@/lib/state/uiAtoms";
+import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
 import { type CurveFactory, curveNatural } from "d3-shape";
 
 import {
@@ -534,6 +537,9 @@ export function Line({
     yScale,
   });
 
+  const treatment = useAtomValue(trendTreatmentAtom);
+  const ticks = treatment === "ticks";
+  const comet = treatment === "comet";
   const pulseMode = resolveLinePulseMode(chartPhase, loading, loadingPulseMode);
   const showLoadingPulse = pulseMode != null;
   const [pulseEpoch, setPulseEpoch] = useState(0);
@@ -583,9 +589,16 @@ export function Line({
   const drawAnimatedPath = useDataTransitionPath && Boolean(animatedPathD);
 
   const colorStops = useMemo(
-    () => resolveStrokeGradientStops(strokeGradient),
-    [strokeGradient]
+    () => resolveStrokeGradientStops(strokeGradient ?? (comet ? [
+      { offset: 0, color: `color-mix(in oklab, ${stroke} 40%, transparent)` },
+      { offset: 0.6, color: `color-mix(in oklab, ${stroke} 65%, transparent)` },
+      { offset: 1, color: stroke },
+    ] : undefined)),
+    [strokeGradient, comet, stroke]
   );
+  const renderedDash = strokeDasharray ?? (treatment === "patterned" && !hasDashTail
+    ? ["7 3", "2 4", "12 3 2 3"][seriesIndex % 3]
+    : undefined);
   const paintStops = useMemo(() => {
     const sides = resolveFadeSides(fadeEdges);
     if (!(sides.any || colorStops)) {
@@ -642,7 +655,7 @@ export function Line({
             drawAnimatedPath={drawAnimatedPath}
             filter={`url(#${glowFilterId})`}
             staticPathD={animatedPathD}
-            strokeDasharray={strokeDasharray}
+            strokeDasharray={renderedDash}
             strokeOpacity={glowOptions.opacity}
             strokeWidth={glowOptions.strokeWidth}
             visibleStroke={lineStroke}
@@ -653,7 +666,7 @@ export function Line({
           drawAnimatedPath={drawAnimatedPath}
           pathRef={pathRef}
           staticPathD={animatedPathD}
-          strokeDasharray={strokeDasharray}
+          strokeDasharray={renderedDash}
           strokeWidth={strokeWidth}
           visibleStroke={visibleStroke}
         />
@@ -676,10 +689,11 @@ export function Line({
         ) : null}
       </SeriesHoverDim>
 
-      {showMarkers ? (
+      {(showMarkers || ticks) ? (
         <SeriesMarkers
           animate={animate}
           dataKey={dataKey}
+          {...(ticks ? { shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const : {})}
           {...markers}
           fill={markers?.fill ?? stroke}
           stroke={markers?.stroke ?? markers?.fill ?? stroke}
@@ -696,6 +710,8 @@ export function Line({
         stroke={highlightPaint.stroke}
         strokeWidth={highlightPaint.strokeWidth}
       />
+
+      {comet && showSeriesStroke && <LineSeriesTerminalMarker dataKey={dataKey} yAxisId={yAxisId} stroke={stroke} radius={3} />}
 
       <LineLoadingOverlays
         curve={curve}

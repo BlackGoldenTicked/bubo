@@ -2,7 +2,10 @@
 
 import type { Transition } from "motion/react";
 import { m } from "motion/react";
-import { useMemo } from "react";
+import { Fragment, useId, useMemo } from "react";
+import { useAtomValue } from "jotai";
+import { barTreatmentAtom } from "@/lib/state/uiAtoms";
+import { renderBarTreatment } from "./bar-treatment";
 import { chartCssVars, useChart, useYScale } from "./chart-context";
 import { useChartLegendHover } from "./chart-legend-hover";
 import { transitionWithDelay } from "./motion-utils";
@@ -112,12 +115,15 @@ export interface SeriesBarProps {
 export function SeriesBar({
   dataKey,
   fill = chartCssVars.linePrimary,
+  stroke,
   radius = 0,
   animate = true,
   fadedOpacity = 0.3,
   yAxisId,
 }: SeriesBarProps) {
   const yScale = useYScale(yAxisId);
+  const treatment = useAtomValue(barTreatmentAtom);
+  const idPrefix = useId().replace(/:/g, "");
   const {
     data,
     xScale,
@@ -240,8 +246,16 @@ export function SeriesBar({
         const isFaded =
           (hoveredIndex !== null && hoveredIndex !== i) || isLegendDimmed;
 
-        if (animate && !isLoaded) {
-          return (
+        const id = `series-bar-style-${idPrefix}-${i}`;
+        const paint = treatment === "solid" ? fill : `url(#${id})`;
+        const definition = treatment === "solid" ? null : renderBarTreatment({
+          treatment, id, seriesIndex, color: fill.startsWith("url(") ? (stroke ?? chartCssVars.linePrimary) : fill,
+          geometry: { x: barLeft, y: valueY, width: barWidth, height: barHeight, dense: valueY < originY ? "top" : "bottom" },
+        });
+        return (
+          <Fragment key={`${dataKey}-${categoryLabel}`}>
+            {definition}
+            {animate && !isLoaded ? (
             <SeriesBarRect
               barHeight={barHeight}
               barWidth={barWidth}
@@ -249,7 +263,7 @@ export function SeriesBar({
               calculatedStaggerDelay={calculatedStaggerDelay}
               enterTransition={enterTransition}
               fadedOpacity={fadedOpacity}
-              fill={fill}
+              fill={paint}
               index={i}
               isFaded={isFaded}
               key={`${dataKey}-${categoryLabel}-${revealEpoch}`}
@@ -258,13 +272,10 @@ export function SeriesBar({
               x={barLeft}
               y={valueY}
             />
-          );
-        }
-
-        return (
+            ) : (
           <m.rect
             animate={{ opacity: isFaded ? fadedOpacity : 1 }}
-            fill={fill}
+            fill={paint}
             height={barHeight}
             initial={false}
             key={`${dataKey}-${categoryLabel}`}
@@ -275,6 +286,8 @@ export function SeriesBar({
             x={barLeft}
             y={valueY}
           />
+            )}
+          </Fragment>
         );
       })}
     </g>

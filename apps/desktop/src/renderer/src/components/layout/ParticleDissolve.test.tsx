@@ -118,51 +118,55 @@ describe("ParticleDissolve", () => {
     vi.unstubAllGlobals()
   })
 
-  it("unmounts cleanly inside a still-mounted dialog after onDone fires", () => {
-    let doneCount = 0
+  it.each(["owl", "pixel-sand"] as const)(
+    "unmounts cleanly inside a still-mounted dialog after onDone fires (%s)",
+    (variant) => {
+      let doneCount = 0
 
-    function HostDialog() {
-      const [celebrating, setCelebrating] = useState(true)
-      return (
-        <div data-testid="dialog" style={{ backgroundColor: "rgb(30, 30, 30)" }}>
-          <p>批量录入</p>
-          {celebrating && (
-            <ParticleDissolve
-              tuning={{ duration: 0.6, grainStep: 10 }}
-              onDone={() => {
-                doneCount += 1
-                // Mirrors VoiceCaptureSheet toggling celebrating off while the HeroUI dialog
-                // is still mounted for its closing transition.
-                setCelebrating(false)
-              }}
-            />
-          )}
-        </div>
-      )
-    }
+      function HostDialog() {
+        const [celebrating, setCelebrating] = useState(true)
+        return (
+          <div data-testid="dialog" style={{ backgroundColor: "rgb(30, 30, 30)" }}>
+            <p>批量录入</p>
+            {celebrating && (
+              <ParticleDissolve
+                variant={variant}
+                tuning={{ duration: 0.6, grainStep: 10 }}
+                onDone={() => {
+                  doneCount += 1
+                  // Mirrors VoiceCaptureSheet toggling celebrating off while the HeroUI dialog
+                  // is still mounted for its closing transition.
+                  setCelebrating(false)
+                }}
+              />
+            )}
+          </div>
+        )
+      }
 
-    act(() => {
-      root.render(<HostDialog />)
-    })
-
-    const dialog = host.querySelector('[data-testid="dialog"]') as HTMLElement
-    expect(dialog.classList.contains("bubo-dissolve")).toBe(true)
-    expect(document.body.querySelectorAll(".bubo-dissolve__canvas")).toHaveLength(1)
-
-    // Step animation start -> finish past duration (600ms).
-    expect(() => {
       act(() => {
-        const first = rafQueue.shift()
-        first?.(1000)
+        root.render(<HostDialog />)
       })
-      act(() => {
-        const last = rafQueue.shift()
-        last?.(2000)
-      })
-    }).not.toThrow()
 
-    expect(doneCount).toBe(1)
-    expect(dialog.classList.contains("bubo-dissolve")).toBe(false)
-    expect(document.body.querySelectorAll(".bubo-dissolve__canvas")).toHaveLength(0)
-  })
+      const dialog = host.querySelector('[data-testid="dialog"]') as HTMLElement
+      expect(dialog.classList.contains("bubo-dissolve")).toBe(true)
+      expect(document.body.querySelectorAll(".bubo-dissolve__canvas")).toHaveLength(1)
+
+      // Step animation start -> finish past duration (600ms).
+      expect(() => {
+        act(() => {
+          const first = rafQueue.shift()
+          first?.(1000)
+        })
+        act(() => {
+          const last = rafQueue.shift()
+          last?.(2000)
+        })
+      }).not.toThrow()
+
+      expect(doneCount).toBe(1)
+      expect(dialog.classList.contains("bubo-dissolve")).toBe(false)
+      expect(document.body.querySelectorAll(".bubo-dissolve__canvas")).toHaveLength(0)
+    },
+  )
 })
