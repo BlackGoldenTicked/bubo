@@ -22,37 +22,6 @@ Imported statements, asset snapshots, and future plans may inform each other in 
 - Access SQLite through Drizzle against `@bubo/db` schema. Do not write raw SQL strings or reach through `db.$client`; use `sql\`...\`` only for expressions Drizzle cannot express.
 - Keep `better-sqlite3` on the Node 22 ABI used by the bundled sidecar and workspace tests. See [docs/topics/tauri-node-sidecar.md](docs/topics/tauri-node-sidecar.md).
 
-## Mandatory Plane Workflow
-
-> **Maintainer-only.** This section describes the private workflow of the project owner, whose
-> work is tracked in a private Plane project. External contributors do not need Plane access:
-> open an issue and follow [CONTRIBUTING.md](CONTRIBUTING.md) instead.
-
-Every feature, fix, and refactor must be associated with a work item in the Plane `bubo`
-project. Plane is a prerequisite before coding and a hard delivery gate, not an optional closing step.
-
-### Before Implementation
-
-1. If the user provides a Plane number, read the work item description and every comment first. If no number is provided, search for a related work item; create one automatically when none exists, with a clear scope and acceptance criteria.
-2. Move the work item to `In Progress` and leave a kickoff comment describing the scope and implementation direction.
-3. Add the Plane number to the agent's working plan as a development and delivery checklist item. Do not start coding without a Plane number.
-
-### During Development
-
-1. Record additional user feedback for the same feature on the original work item.
-2. Add a comment when the requirement scope or implementation direction changes materially. Do not spam comments for ordinary, small implementation adjustments.
-
-### At Delivery
-
-1. Complete type checking, tests, any required browser acceptance checks and screenshots, then create a conventional commit.
-2. The final Plane comment must include:
-   - The commit hash.
-   - Type-check and test results.
-   - A specific frontend acceptance URL.
-   - A specific backend acceptance URL.
-   - A UI screenshot that renders inline in the Plane comment.
-   - Any known environment noise or baseline failures unrelated to the change.
-
 ## Workflow
 
 1. Read the relevant module doc in [docs/modules/](docs/modules/) plus any linked topic docs and file headers.
@@ -61,6 +30,7 @@ project. Plane is a prerequisite before coding and a hard delivery gate, not an 
 4. Sync nearby docs: file headers for changed source files, the matching module doc, and an ADR in [docs/decisions/](docs/decisions/) for durable architecture decisions.
 5. Run the smallest meaningful verification from [docs/testing.md](docs/testing.md), then broaden to `pnpm check-types`, `pnpm test`, and `pnpm build` when feasible.
 6. Run `pnpm check-docs` or `node scripts/check-docs.mjs` before finishing and clear hard failures.
+7. Complete type checking, tests, any required browser acceptance checks and screenshots, then create a conventional commit.
 
 ## App Build Gate
 
