@@ -1,6 +1,6 @@
 /**
  * @purpose Declare the TanStack Router route for the __root screen.
- * @role    Route module connecting URL paths to renderer feature components.
+ * @role    Mount the main window chrome and route outlet, or the standalone capture surface.
  * @deps    TanStack Router and the matching feature page component.
  * @gotcha  Keep route params and component expectations aligned with generated routeTree output.
  */
@@ -10,7 +10,6 @@ import { Toaster } from "@bubo/ui"
 import { createRootRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router"
 import { TitleBar } from "../components/layout/TitleBar"
-import { TopNavigation } from "../components/layout/TopNavigation"
 import { DemoLedgerBanner } from "../components/layout/DemoLedgerBanner"
 import { AppUpdateTracker } from "../components/layout/AppUpdateTracker"
 import { GlobalConfirmModal } from "../components/ui/ConfirmModal"
@@ -82,7 +81,6 @@ function RootLayout() {
 
   return (
     <TitleBar>
-      <TopNavigation />
       <DemoLedgerBanner />
       <div ref={contentRef} className="min-h-0 flex-1 overflow-hidden">
         <NuqsAdapter>

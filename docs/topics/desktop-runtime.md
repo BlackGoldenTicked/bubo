@@ -72,6 +72,9 @@ Update `apps/desktop/src/renderer/src/env.d.ts` whenever the `window.bubo` contr
   restore dragging below it. Do not add imperative window-drag event handlers; Tauri's
   declarative `data-tauri-drag-region` still requires the `core:window:allow-start-dragging`
   capability. The navigation row uses the same 28px horizontal inset as overview content.
+- `TitleBar` groups the drag band and `TopNavigation` above a shared, pointer-transparent
+  background. The photo uses cover sizing and a theme-aware fade behind labels. The draft is
+  cleared when settings unmounts. Only applying a choice writes the local image preference.
 - `routes/__root.tsx` short-circuits `#/quick-capture` to the quick capture page, so the capture
   window never mounts the shell, navigation, or the in-app voice sheet.
 - `lib/mouseHistoryNavigation.ts` maps side buttons, browser history keys, and macOS

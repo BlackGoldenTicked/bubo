@@ -1,5 +1,5 @@
 /**
- * @purpose Configure appearance: UI typography and the application icon.
+ * @purpose Configure appearance: theme, typography, navigation background and app icon.
  * @role    Settings surface for renderer-wide look-and-feel preferences.
  * @deps    Font atom, the native app-icon gallery commands, and the settings row primitives.
  * @gotcha  The icon gallery and the applied icon live in the native process, so this section
@@ -11,6 +11,7 @@ import { useEffect, useId, useState, type ReactNode } from "react"
 import { useAtom } from "jotai"
 import { AppIcon, Modal, ModalBody, ModalHeader, ModalHeading } from "@bubo/ui"
 import { Row, SegTabs, SettingsGroup } from "./components"
+import { NavigationBackgroundRow } from "./NavigationBackgroundRow"
 import {
   fontFamilyAtom,
   saveAnimationAtom,
@@ -132,6 +133,7 @@ export function AppearanceSection() {
           onChange={(value) => setTheme(THEME_VALUES[value] ?? "system")}
         />
       </Row>
+      <NavigationBackgroundRow />
       <Row label="字体" sub="数字与金额始终使用等宽字形">
         <SegTabs
           opts={["默认", "IBM Plex", "等宽"]}

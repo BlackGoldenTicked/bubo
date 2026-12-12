@@ -1,12 +1,62 @@
 /**
  * @purpose Layer desktop renderer styles on top of shared @bubo/ui styles.
- * @role    Renderer-specific CSS for app chrome, calendars, charts, and scroll behavior.
+ * @role    Renderer-specific CSS for window backgrounds, calendars, charts, and scroll behavior.
  * @deps    @bubo/ui/styles and CSS custom properties.
  * @gotcha  Avoid broad global rules that break reusable UI primitives.
  */
 
 @import "@bubo/ui/styles";
 @import "./styles/bklit-charts.css";
+
+/* One continuous image under both drag rows. Fade it behind labels, keeping the
+   title band vivid. The existing style-specific tab markers stay in charge. */
+[data-custom-background] > img {
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    rgb(0 0 0 / 88%) 12%,
+    rgb(0 0 0 / 46%) 40%,
+    rgb(0 0 0 / 34%) 54% 76%,
+    rgb(0 0 0 / 46%)
+  );
+}
+[data-custom-background] > [data-window-drag-handle],
+[data-custom-background] > header {
+  background-color: transparent;
+}
+[data-custom-background] > header {
+  --ink-3: color-mix(in srgb, var(--ink) 88%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --insight-violet: color-mix(in srgb, var(--ink) 30%, var(--insight-blue));
+}
+
+/* Keep a generous native range hit area around a fine, theme-tinted track. */
+.background-adjustment {
+  appearance: none;
+  background: transparent;
+}
+.background-adjustment::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--progress),
+    color-mix(in srgb, var(--ink) 12%, transparent) var(--progress)
+  );
+}
+.background-adjustment::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+}
+.background-adjustment:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
 
 /* Custom scrollbar for virtual table — matches Radix ScrollArea exactly */
 .bubo-scroller {

@@ -67,6 +67,10 @@ Fresh installs start on the demo ledger, while the personal ledger is already pr
 
 - 界面风格 / 主题 / 字体 are renderer-only: `data-style`, `data-theme`, and `data-font` attributes
   on `<html>`, persisted in localStorage through `lib/state/uiAtoms.ts`.
+- 顶部背景 is a local renderer preference shared across ledgers. Choose a JPG, PNG or WebP
+  (up to 20 MB), adjust the crop position and strength in the live header, then apply or
+  cancel. Only the resized copy and adjustments are stored under `bubo.navigationBackground`.
+  调整 → 恢复默认 removes the copy. The original file and ledger are untouched.
 - 应用图标 is native: `src-tauri/src/appearance.rs` exposes `app_icons` (gallery + current id)
   and `set_app_icon`, which writes the PNG twice — `NSApplication.setApplicationIconImage` for the
   running process and `NSWorkspace.setIcon(_:forFile:)` onto the `.app` so it survives a quit.
