@@ -1,6 +1,6 @@
 /**
  * @purpose Layer desktop renderer styles on top of shared @bubo/ui styles.
- * @role    Renderer-specific CSS for window backgrounds, calendars, charts, and scroll behavior.
+ * @role    Renderer-specific CSS for the stationary wallpaper mask, calendars, charts, and scroll behavior.
  * @deps    @bubo/ui/styles and CSS custom properties.
  * @gotcha  Avoid broad global rules that break reusable UI primitives.
  */
@@ -10,7 +10,7 @@
 
 /* One continuous image under both drag rows. Fade it behind labels, keeping the
    title band vivid. The existing style-specific tab markers stay in charge. */
-[data-custom-background] > img {
+.navigation-wallpaper {
   mask-image: linear-gradient(
     to bottom,
     black,

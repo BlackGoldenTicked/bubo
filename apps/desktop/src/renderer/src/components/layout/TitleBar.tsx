@@ -1,7 +1,7 @@
 /**
  * @purpose Own the outermost desktop shell and its stable native window drag band.
  * @role    Root DOM boundary that keeps macOS traffic lights above the route UI.
- * @deps    TopNavigation, the local background preference and shared drag-region utilities.
+ * @deps    TopNavigation, NavigationWallpaper and shared drag-region utilities.
  * @gotcha  Do not put a no-drag region around the route tree: app-region cannot be reliably
  *          restored by a draggable descendant. Mark only concrete interactive controls no-drag.
  */
@@ -9,6 +9,7 @@
 import type { ReactNode } from "react"
 import { useAtomValue } from "jotai"
 import { visibleBackgroundAtom } from "@/lib/navigationBackground"
+import { NavigationWallpaper } from "./NavigationWallpaper"
 import { TopNavigation } from "./TopNavigation"
 
 interface TitleBarProps {
@@ -31,18 +32,7 @@ function WindowHeader() {
       className="relative shrink-0 bg-[var(--surface)]"
       data-custom-background={background ? "" : undefined}
     >
-      {background && (
-        <img
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute inset-0 size-full select-none object-cover"
-          src={background.src}
-          style={{
-            objectPosition: `${background.position}% ${background.position}%`,
-            opacity: background.strength / 100,
-          }}
-        />
-      )}
+      {background && <NavigationWallpaper background={background} />}
       <div
         data-tauri-drag-region
         data-window-drag-handle

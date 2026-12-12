@@ -1,5 +1,5 @@
 /**
- * @purpose Choose, frame and remove a custom background in Settings → Appearance.
+ * @purpose Choose, frame, animate and remove a custom background in Settings → Appearance.
  * @role    Inline editor with a live preview in the actual window header.
  * @deps    Jotai navigation background atoms and shared settings controls.
  * @gotcha  Leaving settings discards the draft, including any in-flight image decode.
@@ -10,13 +10,14 @@ import { useAtom } from "jotai"
 import { AppIcon, Button } from "@bubo/ui"
 import {
   BACKGROUND_TYPES,
+  PAN_SPEED,
   backgroundDraftAtom,
   navigationBackgroundAtom,
   prepareBackground,
   type NavigationBackground,
 } from "../lib/navigationBackground"
 import { reportActionError } from "../lib/reportError"
-import { Row } from "./components"
+import { Row, Toggle } from "./components"
 
 export function NavigationBackgroundRow() {
   const [saved, save] = useAtom(navigationBackgroundAtom)
@@ -54,7 +55,9 @@ export function NavigationBackgroundRow() {
           draft
             ? "在窗口顶部实时预览，应用后仅保存在本机"
             : saved
-              ? "已应用于标题栏和导航栏，仅保存在本机"
+              ? saved.scrolling
+                ? `往返滚动中 · 每秒 ${saved.speed} 像素`
+                : "已应用于标题栏和导航栏，仅保存在本机"
               : "建议使用横向图片，支持 JPG、PNG 和 WebP"
         }
       >
@@ -96,11 +99,35 @@ export function NavigationBackgroundRow() {
       {draft && (
         <div className="pb-4">
           <div className="mb-3 grid grid-cols-2 gap-x-5 rounded-[var(--radius-md)] bg-[var(--surface-2)] px-3 py-3">
-            <Adjustment
-              label="画面位置"
-              value={draft.position}
-              onChange={(position) => preview({ ...draft, position })}
-            />
+            <div className="col-span-2 mb-3 flex items-center justify-between border-b border-[var(--hair)] pb-3">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[12.5px] font-medium text-[var(--ink)]">往返滚动</span>
+                <span className="text-[11.5px] text-[var(--ink-3)]">
+                  从图顶匀速滚到图底，再原路返回
+                </span>
+              </div>
+              <Toggle
+                ariaLabel="往返滚动"
+                on={draft.scrolling}
+                onChange={(scrolling) => preview({ ...draft, scrolling })}
+              />
+            </div>
+            {draft.scrolling ? (
+              <Adjustment
+                label="滚动速度"
+                min={PAN_SPEED.min}
+                max={PAN_SPEED.max}
+                unit=" 像素/秒"
+                value={draft.speed}
+                onChange={(speed) => preview({ ...draft, speed })}
+              />
+            ) : (
+              <Adjustment
+                label="画面位置"
+                value={draft.position}
+                onChange={(position) => preview({ ...draft, position })}
+              />
+            )}
             <Adjustment
               label="背景浓度"
               min={10}
@@ -136,11 +163,15 @@ export function NavigationBackgroundRow() {
 function Adjustment({
   label,
   min = 0,
+  max = 100,
+  unit = "%",
   value,
   onChange,
 }: {
   label: string
   min?: number
+  max?: number
+  unit?: string
   value: number
   onChange: (value: number) => void
 }) {
@@ -149,17 +180,18 @@ function Adjustment({
       <span className="flex justify-between">
         {label}
         <span aria-hidden="true" className="font-mono tabular-nums text-[var(--ink-3)]">
-          {value}%
+          {value}
+          {unit}
         </span>
       </span>
       <input
         type="range"
         min={min}
-        max={100}
+        max={max}
         value={value}
-        aria-valuetext={`${value}%`}
+        aria-valuetext={`${value}${unit}`}
         className="background-adjustment h-4 w-full cursor-pointer accent-[var(--accent)]"
-        style={{ "--progress": `${((value - min) / (100 - min)) * 100}%` } as CSSProperties}
+        style={{ "--progress": `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
         onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
       />
     </label>

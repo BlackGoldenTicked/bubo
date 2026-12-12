@@ -1,5 +1,5 @@
 /**
- * @purpose Prepare and store the main window's custom navigation photograph.
+ * @purpose Prepare and store the main window's navigation photograph and its optional vertical motion.
  * @role    Renderer-only appearance preference and transient settings preview.
  * @deps    Jotai, Web Storage and the browser image decoder.
  * @gotcha  Persist only a bounded re-encoding. Never retain the original file, its path or metadata.
@@ -12,7 +12,11 @@ export interface NavigationBackground {
   src: string
   position: number
   strength: number
+  scrolling: boolean
+  speed: number
 }
+
+export const PAN_SPEED = { min: 4, max: 40, initial: 16 } as const
 
 const STORAGE_KEY = "bubo.navigationBackground"
 const MAX_URL_LENGTH = 1_500_000
@@ -33,7 +37,12 @@ function readBackground(): NavigationBackground | null {
       saved.strength >= 10 &&
       saved.strength <= 100
     ) {
-      return saved
+      // Existing photos predate motion. No stored value except explicit opt-in starts it.
+      const speed =
+        Number.isFinite(saved.speed) && saved.speed >= PAN_SPEED.min && saved.speed <= PAN_SPEED.max
+          ? saved.speed
+          : PAN_SPEED.initial
+      return { ...saved, scrolling: saved.scrolling === true, speed }
     }
   } catch {
     // Unavailable or malformed preferences must never block startup.
@@ -88,7 +97,7 @@ export async function prepareBackground(file: File): Promise<NavigationBackgroun
       const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp"
       const src = canvas.toDataURL(type, 0.88)
       if (src.startsWith("data:image/") && src.length <= MAX_URL_LENGTH) {
-        return { src, position: 50, strength: 80 }
+        return { src, position: 50, strength: 80, scrolling: false, speed: PAN_SPEED.initial }
       }
     }
   } catch {

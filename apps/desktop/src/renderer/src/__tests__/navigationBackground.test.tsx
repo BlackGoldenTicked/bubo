@@ -1,5 +1,5 @@
 /**
- * @purpose Check image import, preview, persistence and removal of the navigation background.
+ * @purpose Check image import, motion controls, preview, persistence and removal of the navigation background.
  * @role    Regression tests for the settings-to-window preference lifecycle.
  * @deps    Vitest, Jotai stores, jsdom and the renderer image helper.
  * @gotcha  A fresh store simulates reopening the app without reusing in-memory drafts.
@@ -17,8 +17,14 @@ import {
   visibleBackgroundAtom,
 } from "../lib/navigationBackground"
 
-const original = { src: "data:image/jpeg;base64,YWJj", position: 24, strength: 70 }
-const replacement = { ...original, position: 80, strength: 41 }
+const original = {
+  src: "data:image/jpeg;base64,YWJj",
+  position: 24,
+  strength: 70,
+  scrolling: false,
+  speed: 16,
+}
+const replacement = { ...original, position: 80, strength: 41, scrolling: true, speed: 32 }
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -43,6 +49,17 @@ describe("navigation background", () => {
     store.set(navigationBackgroundAtom, null)
     expect(createStore().get(visibleBackgroundAtom)).toBeNull()
     expect(localStorage.getItem("bubo.navigationBackground")).toBeNull()
+  })
+
+  it("keeps pre-motion wallpapers static and ignores invalid animation fields", () => {
+    const { src, position, strength } = original
+    for (const motion of [{}, { scrolling: "true", speed: 0 }, { scrolling: 1, speed: 900 }]) {
+      localStorage.setItem(
+        "bubo.navigationBackground",
+        JSON.stringify({ src, position, strength, ...motion }),
+      )
+      expect(createStore().get(visibleBackgroundAtom)).toEqual(original)
+    }
   })
 
   it("keeps the previous choice and draft when the storage quota is exhausted", () => {
@@ -104,6 +121,15 @@ describe("navigation background", () => {
     expect(store.get(visibleBackgroundAtom)?.src).toBe(original.src)
     expect(store.get(navigationBackgroundAtom)).toBeNull()
     expect(host.textContent).toContain("应用")
+    const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]')!
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+    await act(async () => toggle.click())
+    expect(store.get(visibleBackgroundAtom)?.scrolling).toBe(true)
+    expect(host.textContent).toContain("滚动速度")
+    expect(host.textContent).not.toContain("画面位置")
+    await act(async () => toggle.click())
+    expect(host.textContent).toContain("画面位置")
+    expect(store.get(visibleBackgroundAtom)?.position).toBe(50)
     await act(async () => root.unmount())
     expect(store.get(visibleBackgroundAtom)).toBeNull()
   })

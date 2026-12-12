@@ -75,6 +75,10 @@ Update `apps/desktop/src/renderer/src/env.d.ts` whenever the `window.bubo` contr
 - `TitleBar` groups the drag band and `TopNavigation` above a shared, pointer-transparent
   background. The photo uses cover sizing and a theme-aware fade behind labels. The draft is
   cleared when settings unmounts. Only applying a choice writes the local image preference.
+  Optional vertical motion translates the image inside that fixed mask. One leg covers its
+  rendered height minus the strip height at constant speed, reversing at each end. Resizing
+  preserves the current phase and direction. Hidden windows pause, and a photo without
+  vertical overflow stays still.
 - `routes/__root.tsx` short-circuits `#/quick-capture` to the quick capture page, so the capture
   window never mounts the shell, navigation, or the in-app voice sheet.
 - `lib/mouseHistoryNavigation.ts` maps side buttons, browser history keys, and macOS
