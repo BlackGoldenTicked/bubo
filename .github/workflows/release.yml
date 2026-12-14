@@ -70,8 +70,6 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10.12.1
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -108,17 +106,16 @@ jobs:
           # beforeBuildCommand 会先构建 renderer 与 sidecar，这里只负责 Rust 外壳与 .app 打包。
           # 只打 app：dmg 在下一步用 hdiutil 直接生成，避免 tauri 的 bundle_dmg.sh 依赖
           # Finder/AppleScript，在无 GUI 会话或受限环境里整条流水线一起失败。
-          pnpm -F desktop exec tauri build \
-            --bundles app \
-            --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          pnpm package:app
 
-      - name: Verify bundle architecture
+      - name: Verify bundle architecture and sidecar startup
         shell: bash
         run: |
           set -euo pipefail
+          app="apps/desktop/src-tauri/target/release/bundle/macos/bubo.app"
           if [ "${{ matrix.arch }}" = "arm64" ]; then want=arm64; else want=x86_64; fi
           for bin in bubo bubo-sidecar; do
-            path="apps/desktop/src-tauri/target/release/bundle/macos/bubo.app/Contents/MacOS/$bin"
+            path="$app/Contents/MacOS/$bin"
             archs="$(lipo -archs "$path")"
             echo "$bin: $archs"
             case " $archs " in
@@ -126,6 +123,24 @@ jobs:
               *) echo "Expected $want in $path, found $archs" >&2; exit 1 ;;
             esac
           done
+
+          codesign --verify --deep --strict "$app"
+
+          smoke_dir="$RUNNER_TEMP/bubo-sidecar-smoke"
+          rm -rf "$smoke_dir"
+          mkdir -p "$smoke_dir/cache"
+          ready_line="$(
+            BUBO_SIDECAR_USER_DATA_DIR="$smoke_dir" \
+            BUBO_SIDECAR_MIGRATIONS_DIR="$app/Contents/Resources/migrations" \
+            BUBO_SIDECAR_RESOURCES_DIR="$app/Contents/Resources/resources" \
+            PKG_NATIVE_CACHE_PATH="$smoke_dir/cache" \
+            "$app/Contents/MacOS/bubo-sidecar" </dev/null | head -n 1
+          )"
+          echo "sidecar smoke: $ready_line"
+          case "$ready_line" in
+            *'"kind":"ready"'*) ;;
+            *) echo "Sidecar failed startup smoke test: $ready_line" >&2; exit 1 ;;
+          esac
 
       - name: Collect release assets
         shell: bash

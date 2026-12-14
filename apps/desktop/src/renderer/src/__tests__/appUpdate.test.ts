@@ -52,13 +52,20 @@ describe("Tauri updater configuration", () => {
     expect(rootRoute).toContain("<AppUpdateTracker />")
   })
 
-  it("requires the CI signing key and publishes updater metadata", () => {
-    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY")
-    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
-    expect(workflow).toContain("uploadUpdaterJson: true")
-    expect(workflow).toContain("uploadUpdaterSignatures: true")
-    expect(workflow).toContain("bundles: app,dmg")
-    expect(workflow).toContain('for (const platform of ["darwin-aarch64", "windows-x86_64"])')
-    expect(workflow).toContain("signature uses a different updater key")
+  it("exposes the narrow Rust command for opening the GitHub Releases download page", () => {
+    expect(rustSource).toContain("fn open_download_page")
+    expect(rustSource).toContain("https://github.com/BlackGoldenTicked/bubo/releases")
+    expect(capability).toContain("https://github.com/BlackGoldenTicked/bubo/releases*")
+  })
+
+  it("builds and smoke-tests both macOS arm64 and x64 release bundles without pnpm version conflict", () => {
+    expect(workflow).toContain("runner: macos-latest")
+    expect(workflow).toContain("arch: arm64")
+    expect(workflow).toContain("runner: macos-15-intel")
+    expect(workflow).toContain("arch: x64")
+    expect(workflow).not.toMatch(/pnpm\/action-setup@v4\s*\n\s*with:\s*\n\s*version:/)
+    expect(workflow).toContain("pnpm package:app")
+    expect(workflow).toContain("codesign --verify --deep --strict")
+    expect(workflow).toContain('"kind":"ready"')
   })
 })

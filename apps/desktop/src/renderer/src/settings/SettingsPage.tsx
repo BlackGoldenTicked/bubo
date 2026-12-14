@@ -21,6 +21,7 @@ import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
 import { playSaveGlow } from "@/lib/saveGlow"
 import { amountsHiddenAtom } from "@/lib/state/uiAtoms"
+import { notify } from "@bubo/ui"
 import { installAvailableUpdate } from "@/lib/appUpdate"
 
 type UpdateStatus = "idle" | "checking" | "up-to-date" | "available" | "installing" | "error"
@@ -189,7 +190,13 @@ export function SettingsPage() {
             </LinkRow>
             <LinkRow
               note="自动更新不可用时使用"
-              onClick={() => void window.bubo.openDownloadPage()}
+              onClick={() => {
+                void window.bubo.openDownloadPage().catch((error: unknown) => {
+                  notify.error("无法打开下载页面", {
+                    description: error instanceof Error ? error.message : String(error),
+                  })
+                })
+              }}
             >
               手动下载最新版
             </LinkRow>

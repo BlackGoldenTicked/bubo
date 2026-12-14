@@ -288,6 +288,16 @@ mod shell;
 #[cfg(target_os = "macos")]
 mod speech;
 
+const DOWNLOAD_PAGE_URL: &str = "https://github.com/BlackGoldenTicked/bubo/releases";
+
+#[tauri::command]
+fn open_download_page(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(DOWNLOAD_PAGE_URL, None::<&str>)
+        .map_err(|error| format!("无法打开下载页面: {error}"))
+}
+
 #[tauri::command]
 async fn speech_recognize(audio_base64: String) -> Result<String, String> {
     #[cfg(target_os = "macos")]
@@ -367,7 +377,8 @@ pub fn run() {
             hide_quick_capture,
             show_main_window,
             appearance::app_icons,
-            appearance::set_app_icon
+            appearance::set_app_icon,
+            open_download_page
         ])
         .build(tauri::generate_context!())
         .expect("failed to build bubo Tauri application")
