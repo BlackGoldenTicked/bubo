@@ -38,10 +38,12 @@ describe("Tauri updater configuration", () => {
   const rootRoute = readFileSync(resolve(desktopRoot, "src/renderer/src/routes/__root.tsx"), "utf8")
   const workflow = readFileSync(resolve(desktopRoot, "../../.github/workflows/release.yml"), "utf8")
 
-  it("creates signed updater artifacts without a bound release feed", () => {
+  it("creates signed updater artifacts wired to the GitHub Releases latest.json feed", () => {
     expect(tauriConfig.bundle.createUpdaterArtifacts).toBe(true)
     expect(tauriConfig.plugins.updater.pubkey).toMatch(/^[A-Za-z0-9+/=]+$/)
-    expect(tauriConfig.plugins.updater.endpoints ?? []).toEqual([])
+    expect(tauriConfig.plugins.updater.endpoints).toEqual([
+      "https://github.com/BlackGoldenTicked/bubo/releases/latest/download/latest.json",
+    ])
   })
 
   it("registers only the updater and relaunch plugin capabilities used by the renderer", () => {
@@ -58,14 +60,20 @@ describe("Tauri updater configuration", () => {
     expect(capability).toContain("https://github.com/BlackGoldenTicked/bubo/releases*")
   })
 
-  it("builds and smoke-tests both macOS arm64 and x64 release bundles without pnpm version conflict", () => {
+  it("builds, signs, and publishes latest.json for both macOS arm64 and x64 without pnpm version conflict", () => {
     expect(workflow).toContain("runner: macos-latest")
     expect(workflow).toContain("arch: arm64")
     expect(workflow).toContain("runner: macos-15-intel")
     expect(workflow).toContain("arch: x64")
     expect(workflow).not.toMatch(/pnpm\/action-setup@v4\s*\n\s*with:\s*\n\s*version:/)
-    expect(workflow).toContain("pnpm package:app")
+    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY")
+    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
+    expect(workflow).toContain("pnpm package")
     expect(workflow).toContain("codesign --verify --deep --strict")
     expect(workflow).toContain('"kind":"ready"')
+    expect(workflow).toContain("darwin-aarch64")
+    expect(workflow).toContain("darwin-x86_64")
+    expect(workflow).toContain("latest.json")
+    expect(workflow).toContain("signature uses a different updater key")
   })
 })

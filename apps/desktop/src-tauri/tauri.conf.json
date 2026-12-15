@@ -55,7 +55,10 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENCREI1OEZGRDNCODIyOUEKUldTYUlyalQvMWpieTNQakx5ZG04d05qcmJTVU41Q2FSWlFIVjUwdG42NDYzdWxhM3JQRnE4aFcK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYxMkY3MzVCNkZCQzc4MDQKUldRRWVMeHZXM012WWVhcFpYYktUMHpGMzZFM3J5SHh0eFRMV3JIVnhLVHNxZGRzK0dwL0J0QjUK",
+      "endpoints": [
+        "https://github.com/BlackGoldenTicked/bubo/releases/latest/download/latest.json"
+      ],
       "windows": {
         "installMode": "passive"
       }

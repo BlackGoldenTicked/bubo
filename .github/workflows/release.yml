@@ -1,10 +1,8 @@
 name: Release
 
-# 推 v* 标签（或在 Actions 里手动指定标签）即在 macOS 上构建安装包并上传到对应 Release。
-# 产物：arm64 / x64 各一份 .dmg 与 .app.zip，外加 SHA256 校验文件。
-# 不依赖任何签名密钥：macOS 用 tauri.conf.json 里的 ad-hoc 签名（signingIdentity: "-"），
-# 也不生成 updater 产物，因此不需要 TAURI_SIGNING_PRIVATE_KEY。
-# 需要 Apple 公证或自动更新时，再补 APPLE_* / TAURI_SIGNING_* secrets 并去掉 createUpdaterArtifacts 覆盖。
+# 推 v* 标签（或在 Actions 里手动指定标签）即在 macOS arm64 / x64 上构建安装包、
+# 生成带 minisign 签名的自动更新归档（.app.tar.gz / .sig），并在汇总 job 发布 latest.json。
+# 产物：arm64 / x64 各一份 .dmg、.app.zip、.app.tar.gz、.app.tar.gz.sig、SHA256 校验文件，以及一份 latest.json。
 
 on:
   push:
@@ -99,14 +97,28 @@ jobs:
             exit 1
           fi
 
-      - name: Build macOS bundle
+      - name: Require updater signing key
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          # beforeBuildCommand 会先构建 renderer 与 sidecar，这里只负责 Rust 外壳与 .app 打包。
-          # 只打 app：dmg 在下一步用 hdiutil 直接生成，避免 tauri 的 bundle_dmg.sh 依赖
-          # Finder/AppleScript，在无 GUI 会话或受限环境里整条流水线一起失败。
-          pnpm package:app
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" ]; then
+            echo "Missing TAURI_SIGNING_PRIVATE_KEY or TAURI_SIGNING_PRIVATE_KEY_PASSWORD." >&2
+            exit 1
+          fi
+
+      - name: Build signed macOS bundle and updater archive
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # beforeBuildCommand 会先构建 renderer 与 sidecar，pnpm package 使用 tauri.conf.json
+          # 生成 .app 以及带 minisign 签名的 bubo.app.tar.gz / bubo.app.tar.gz.sig。
+          pnpm package
 
       - name: Verify bundle architecture and sidecar startup
         shell: bash
@@ -148,15 +160,21 @@ jobs:
           set -euo pipefail
           version="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
           arch="${{ matrix.arch }}"
-          app="apps/desktop/src-tauri/target/release/bundle/macos/bubo.app"
+          bundle_dir="apps/desktop/src-tauri/target/release/bundle/macos"
+          app="$bundle_dir/bubo.app"
+          updater_tar="$bundle_dir/bubo.app.tar.gz"
+          updater_sig="$bundle_dir/bubo.app.tar.gz.sig"
           out="release-assets"
           staging="$RUNNER_TEMP/bubo-dmg-stage"
           rm -rf "$out" "$staging"
           mkdir -p "$out" "$staging"
-          if [ ! -d "$app" ]; then
-            echo "No app bundle at $app" >&2
-            exit 1
-          fi
+
+          for required in "$app" "$updater_tar" "$updater_sig"; do
+            if [ ! -e "$required" ]; then
+              echo "Missing expected build artifact: $required" >&2
+              exit 1
+            fi
+          done
 
           # 拖放式安装布局：bubo.app + /Applications 软链，纯 hdiutil 打包。
           ditto "$app" "$staging/bubo.app"
@@ -165,6 +183,8 @@ jobs:
             "$out/bubo-$version-$arch.dmg"
 
           ditto -c -k --sequesterRsrc --keepParent "$app" "$out/bubo-$version-$arch.app.zip"
+          cp "$updater_tar" "$out/bubo-$version-$arch.app.tar.gz"
+          cp "$updater_sig" "$out/bubo-$version-$arch.app.tar.gz.sig"
 
           ( cd "$out" && shasum -a 256 ./* > "SHA256SUMS-macos-$arch.txt" && cat "SHA256SUMS-macos-$arch.txt" )
           ls -lh "$out"
@@ -191,3 +211,87 @@ jobs:
               echo "| \`$(basename "$file")\` | $(du -h "$file" | cut -f1) |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-updater-manifest:
+    name: Publish updater manifest
+    needs: macos
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Build, validate, and upload latest.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          updater_dir="$RUNNER_TEMP/bubo-updater"
+          rm -rf "$updater_dir"
+          mkdir -p "$updater_dir"
+
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "*.app.tar.gz.sig" \
+            --dir "$updater_dir" \
+            --clobber
+
+          UPDATER_DIR="$updater_dir" node <<'NODE'
+          const fs = require("node:fs")
+          const path = require("node:path")
+
+          const updaterDir = process.env.UPDATER_DIR
+          const repo = process.env.GITHUB_REPOSITORY
+          const tag = process.env.RELEASE_TAG
+          const tauriConfig = JSON.parse(
+            fs.readFileSync("apps/desktop/src-tauri/tauri.conf.json", "utf8"),
+          )
+          const version = tauriConfig.version
+          const minisignKeyId = (encodedEnvelope) => {
+            const envelope = Buffer.from(encodedEnvelope, "base64").toString("utf8").trim()
+            const payload = envelope.split(/\r?\n/)[1]
+            const raw = payload ? Buffer.from(payload, "base64") : Buffer.alloc(0)
+            if (raw.length < 10) throw new Error("Invalid minisign envelope")
+            return raw.subarray(2, 10).toString("hex")
+          }
+          const expectedKeyId = minisignKeyId(tauriConfig.plugins.updater.pubkey)
+
+          const targets = [
+            { platform: "darwin-aarch64", arch: "arm64" },
+            { platform: "darwin-x86_64", arch: "x64" },
+          ]
+
+          const platforms = {}
+          for (const { platform, arch } of targets) {
+            const archiveName = `bubo-${version}-${arch}.app.tar.gz`
+            const sigPath = path.join(updaterDir, `${archiveName}.sig`)
+            if (!fs.existsSync(sigPath)) {
+              throw new Error(`Missing updater signature file: ${sigPath}`)
+            }
+            const signature = fs.readFileSync(sigPath, "utf8").trim()
+            if (minisignKeyId(signature) !== expectedKeyId) {
+              throw new Error(`${platform} signature uses a different updater key`)
+            }
+            platforms[platform] = {
+              signature,
+              url: `https://github.com/${repo}/releases/download/${tag}/${archiveName}`,
+            }
+          }
+
+          const manifest = {
+            version,
+            notes: `bubo v${version}`,
+            pub_date: new Date().toISOString(),
+            platforms,
+          }
+          const latestPath = path.join(updaterDir, "latest.json")
+          fs.writeFileSync(latestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+          console.log(fs.readFileSync(latestPath, "utf8"))
+          NODE
+
+          gh release upload "$RELEASE_TAG" "$updater_dir/latest.json" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
