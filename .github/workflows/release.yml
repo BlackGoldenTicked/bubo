@@ -176,11 +176,20 @@ jobs:
             fi
           done
 
-          # 拖放式安装布局：bubo.app + /Applications 软链，纯 hdiutil 打包。
+          # 拖放式安装布局：bubo.app + /Applications 软链，纯 hdiutil 打包（带重试，避免 macOS runner 偶发 Resource busy）。
           ditto "$app" "$staging/bubo.app"
           ln -s /Applications "$staging/Applications"
-          hdiutil create -volname "bubo $version" -srcfolder "$staging" -ov -format UDZO -quiet \
-            "$out/bubo-$version-$arch.dmg"
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "bubo $version" -srcfolder "$staging" -ov -format UDZO \
+              "$out/bubo-$version-$arch.dmg"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "hdiutil create failed after 3 attempts" >&2
+              exit 1
+            fi
+            sleep 5
+          done
 
           ditto -c -k --sequesterRsrc --keepParent "$app" "$out/bubo-$version-$arch.app.zip"
           cp "$updater_tar" "$out/bubo-$version-$arch.app.tar.gz"
