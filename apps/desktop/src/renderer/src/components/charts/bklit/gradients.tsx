@@ -1,4 +1,4 @@
-import type { ReactNode, SVGProps } from "react";
+import type { ReactNode, SVGProps } from "react"
 
 /**
  * SVG gradient defs with the API and markup of `@visx/gradient` 4.0.0:
@@ -15,39 +15,39 @@ import type { ReactNode, SVGProps } from "react";
 
 interface LinearGradientOwnProps {
   /** Unique id for the gradient. Should be unique across all page elements. */
-  id: string;
+  id: string
   /** Start color of gradient. */
-  from?: string;
+  from?: string
   /** End color of gradient. */
-  to?: string;
+  to?: string
   /** The x coordinate of the starting point along which the linear gradient is drawn. */
-  x1?: string | number;
+  x1?: string | number
   /** The x coordinate of the ending point along which the linear gradient is drawn. */
-  x2?: string | number;
+  x2?: string | number
   /** The y coordinate of the starting point along which the linear gradient is drawn. */
-  y1?: string | number;
+  y1?: string | number
   /** The y coordinate of the ending point along which the linear gradient is drawn. */
-  y2?: string | number;
+  y2?: string | number
   /** Number or percent defining where the 'from' starting color is placed along the gradient. Default: "0%" */
-  fromOffset?: string | number;
+  fromOffset?: string | number
   /** Opacity of the 'from' starting color. Default: 1 */
-  fromOpacity?: string | number;
+  fromOpacity?: string | number
   /** Number or percent defining where the 'to' ending color is placed along the gradient. Default: "100%" */
-  toOffset?: string | number;
+  toOffset?: string | number
   /** Opacity of the 'to' ending color. Default: 1 */
-  toOpacity?: string | number;
+  toOpacity?: string | number
   /** Rotation to apply to gradient. */
-  rotate?: string | number;
+  rotate?: string | number
   /** Transform to apply to the gradient; `rotate` overrides it. */
-  transform?: string;
+  transform?: string
   /** Override of the gradient's stops. */
-  children?: ReactNode;
+  children?: ReactNode
   /** (When no x or y values are passed), orient the gradient vertically instead of horizontally. Default: true */
-  vertical?: boolean;
+  vertical?: boolean
 }
 
 export type LinearGradientProps = LinearGradientOwnProps &
-  Omit<SVGProps<SVGLinearGradientElement>, keyof LinearGradientOwnProps>;
+  Omit<SVGProps<SVGLinearGradientElement>, keyof LinearGradientOwnProps>
 
 export type RadialGradientProps = Pick<
   LinearGradientProps,
@@ -62,7 +62,7 @@ export type RadialGradientProps = Pick<
   | "transform"
   | "children"
 > &
-  SVGProps<SVGRadialGradientElement>;
+  SVGProps<SVGRadialGradientElement>
 
 export function LinearGradient({
   children,
@@ -82,15 +82,15 @@ export function LinearGradient({
   vertical = true,
   ...restProps
 }: LinearGradientProps) {
-  let x1 = x1Prop;
-  let x2 = x2Prop;
-  let y1 = y1Prop;
-  let y2 = y2Prop;
+  let x1 = x1Prop
+  let x2 = x2Prop
+  let y1 = y1Prop
+  let y2 = y2Prop
   if (vertical && !x1 && !x2 && !y1 && !y2) {
-    x1 = "0";
-    x2 = "0";
-    y1 = "0";
-    y2 = "1";
+    x1 = "0"
+    x2 = "0"
+    y1 = "0"
+    y2 = "1"
   }
   // An object, not JSX attributes, so the formatter keeps visx's order.
   const props: SVGProps<SVGLinearGradientElement> = {
@@ -101,24 +101,16 @@ export function LinearGradient({
     y2,
     gradientTransform: rotate ? `rotate(${rotate})` : transform,
     ...restProps,
-  };
+  }
   return (
     <defs>
       <linearGradient {...props}>
         {!!children && children}
-        {!children && (
-          <stop
-            offset={fromOffset}
-            stopColor={from}
-            stopOpacity={fromOpacity}
-          />
-        )}
-        {!children && (
-          <stop offset={toOffset} stopColor={to} stopOpacity={toOpacity} />
-        )}
+        {!children && <stop offset={fromOffset} stopColor={from} stopOpacity={fromOpacity} />}
+        {!children && <stop offset={toOffset} stopColor={to} stopOpacity={toOpacity} />}
       </linearGradient>
     </defs>
-  );
+  )
 }
 
 export function RadialGradient({
@@ -138,24 +130,16 @@ export function RadialGradient({
     id,
     gradientTransform: rotate ? `rotate(${rotate})` : transform,
     ...restProps,
-  };
+  }
   return (
     <defs>
       <radialGradient {...props}>
         {!!children && children}
-        {!children && (
-          <stop
-            offset={fromOffset}
-            stopColor={from}
-            stopOpacity={fromOpacity}
-          />
-        )}
-        {!children && (
-          <stop offset={toOffset} stopColor={to} stopOpacity={toOpacity} />
-        )}
+        {!children && <stop offset={fromOffset} stopColor={from} stopOpacity={fromOpacity} />}
+        {!children && <stop offset={toOffset} stopColor={to} stopOpacity={toOpacity} />}
       </radialGradient>
     </defs>
-  );
+  )
 }
 
 // Preset colour pairs (visx defaults). All props pass through to
@@ -166,7 +150,7 @@ export function GradientDarkgreenGreen({
   to = "#57CA85",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientLightgreenGreen({
@@ -174,7 +158,7 @@ export function GradientLightgreenGreen({
   to = "#3BB2B8",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientOrangeRed({
@@ -182,7 +166,7 @@ export function GradientOrangeRed({
   to = "#F38181",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientPinkBlue({
@@ -190,7 +174,7 @@ export function GradientPinkBlue({
   to = "#6094EA",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientPinkRed({
@@ -198,7 +182,7 @@ export function GradientPinkRed({
   to = "#FF7676",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientPurpleOrange({
@@ -206,7 +190,7 @@ export function GradientPurpleOrange({
   to = "#EA6060",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientPurpleTeal({
@@ -214,7 +198,7 @@ export function GradientPurpleTeal({
   to = "#1BCEDF",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientSteelPurple({
@@ -222,7 +206,7 @@ export function GradientSteelPurple({
   to = "#5E2563",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }
 
 export function GradientTealBlue({
@@ -230,5 +214,5 @@ export function GradientTealBlue({
   to = "#6078EA",
   ...restProps
 }: LinearGradientProps) {
-  return <LinearGradient from={from} to={to} {...restProps} />;
+  return <LinearGradient from={from} to={to} {...restProps} />
 }

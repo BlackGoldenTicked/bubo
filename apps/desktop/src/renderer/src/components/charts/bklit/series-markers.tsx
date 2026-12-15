@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { type ReactNode, useCallback, useMemo } from "react";
-import { clipRevealTransition } from "./animation";
+import { type ReactNode, useCallback, useMemo } from "react"
+import { clipRevealTransition } from "./animation"
 import {
   type ChartHoverContextValue,
   defaultScatterColors,
@@ -9,47 +9,44 @@ import {
   useChartHoverSelector,
   useChartStable,
   useYScale,
-} from "./chart-context";
-import { useChartLegendHover } from "./chart-legend-hover";
+} from "./chart-context"
+import { useChartLegendHover } from "./chart-legend-hover"
 import {
   getSeriesMarkerVisualExtent,
   SeriesPointMarker,
   type SeriesPointMarkerStyle,
   StaticSeriesPointMarker,
-} from "./series-point-marker";
+} from "./series-point-marker"
 
 export interface SeriesMarkersProps extends SeriesPointMarkerStyle {
-  dataKey: string;
+  dataKey: string
   /** Marker fill color. Defaults to series stroke or chart palette color. */
-  fill?: string;
+  fill?: string
   /** Whether to animate markers with clip reveal. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /**
    * Optional per-point pixel offset (e.g. scatter jitter). Must be
    * deterministic for a given `(index, seriesIndex)` pair.
    */
-  getPointOffset?: (
-    index: number,
-    seriesIndex: number
-  ) => { x: number; y: number };
+  getPointOffset?: (index: number, seriesIndex: number) => { x: number; y: number }
 }
 
 interface PointAt {
-  index: number;
-  cx: number;
-  cy: number;
-  revealDelay: number;
+  index: number
+  cx: number
+  cy: number
+  revealDelay: number
 }
 
 interface MarkerStyle {
-  shape?: SeriesPointMarkerStyle["shape"];
-  fill: string;
-  stroke: string;
-  strokeWidth: number;
-  ringGap: number;
-  outlineWidth: number;
-  outlineColor?: string;
-  radius: number;
+  shape?: SeriesPointMarkerStyle["shape"]
+  fill: string
+  stroke: string
+  strokeWidth: number
+  ringGap: number
+  outlineWidth: number
+  outlineColor?: string
+  radius: number
 }
 
 export function SeriesMarkers({
@@ -83,21 +80,20 @@ export function SeriesMarkers({
     isLoaded,
     xAccessor,
     lines,
-  } = useChartStable();
+  } = useChartStable()
 
   const seriesIndex = useMemo(() => {
-    const index = lines.findIndex((line) => line.dataKey === dataKey);
-    return index >= 0 ? index : 0;
-  }, [lines, dataKey]);
+    const index = lines.findIndex((line) => line.dataKey === dataKey)
+    return index >= 0 ? index : 0
+  }, [lines, dataKey])
 
-  const seriesConfig = lines[seriesIndex];
-  const yScale = useYScale(seriesConfig?.yAxisId);
+  const seriesConfig = lines[seriesIndex]
+  const yScale = useYScale(seriesConfig?.yAxisId)
   const seriesColor =
-    defaultScatterColors[seriesIndex % defaultScatterColors.length] ??
-    defaultScatterColors[0];
+    defaultScatterColors[seriesIndex % defaultScatterColors.length] ?? defaultScatterColors[0]
 
-  const resolvedFill = fill ?? seriesConfig?.stroke ?? seriesColor;
-  const resolvedStroke = stroke ?? resolvedFill;
+  const resolvedFill = fill ?? seriesConfig?.stroke ?? seriesColor
+  const resolvedStroke = stroke ?? resolvedFill
 
   const visualExtent = useMemo(
     () =>
@@ -108,42 +104,40 @@ export function SeriesMarkers({
         outlineWidth,
         showActiveHighlight,
       }),
-    [radius, strokeWidth, ringGap, outlineWidth, showActiveHighlight]
-  );
+    [radius, strokeWidth, ringGap, outlineWidth, showActiveHighlight],
+  )
 
   const revealDurationSec =
-    clipRevealTransition(enterTransition).duration ?? animationDuration / 1000;
-  const enterDuration = 0.5;
-  const isRevealing = animate && !isLoaded;
+    clipRevealTransition(enterTransition).duration ?? animationDuration / 1000
+  const enterDuration = 0.5
+  const isRevealing = animate && !isLoaded
 
   // Stacked areas plot at their cumulative top (`plotKey`), not the raw value.
-  const plotKey = seriesConfig?.plotKey ?? dataKey;
+  const plotKey = seriesConfig?.plotKey ?? dataKey
   const getY = useCallback(
     (d: Record<string, unknown>) => {
-      const value = d[plotKey];
+      const value = d[plotKey]
       return typeof d[dataKey] === "number" && typeof value === "number"
         ? (yScale(value) ?? 0)
-        : null;
+        : null
     },
-    [dataKey, plotKey, yScale]
-  );
+    [dataKey, plotKey, yScale],
+  )
 
   const points = useMemo<PointAt[]>(
     () =>
       data.flatMap((d, index) => {
-        const cy = getY(d);
+        const cy = getY(d)
         if (cy === null) {
-          return [];
+          return []
         }
-        const offset = getPointOffset?.(index, seriesIndex);
-        const cx = (xScale(xAccessor(d)) ?? 0) + (offset?.x ?? 0);
-        const leadingEdge = Math.max(0, cx - visualExtent);
+        const offset = getPointOffset?.(index, seriesIndex)
+        const cx = (xScale(xAccessor(d)) ?? 0) + (offset?.x ?? 0)
+        const leadingEdge = Math.max(0, cx - visualExtent)
         const revealDelay =
-          innerWidth > 0 && isRevealing
-            ? (leadingEdge / innerWidth) * revealDurationSec
-            : 0;
+          innerWidth > 0 && isRevealing ? (leadingEdge / innerWidth) * revealDurationSec : 0
 
-        return [{ index, cx, cy: cy + (offset?.y ?? 0), revealDelay }];
+        return [{ index, cx, cy: cy + (offset?.y ?? 0), revealDelay }]
       }),
     [
       data,
@@ -156,8 +150,8 @@ export function SeriesMarkers({
       visualExtent,
       getPointOffset,
       seriesIndex,
-    ]
-  );
+    ],
+  )
 
   // Memo so the inner <SeriesMarkersActiveHighlight> sees a stable prop and
   // can be cheaply re-rendered on hover without re-creating the spread.
@@ -172,17 +166,8 @@ export function SeriesMarkers({
       outlineColor,
       radius,
     }),
-    [
-      shape,
-      resolvedFill,
-      resolvedStroke,
-      strokeWidth,
-      ringGap,
-      outlineWidth,
-      outlineColor,
-      radius,
-    ]
-  );
+    [shape, resolvedFill, resolvedStroke, strokeWidth, ringGap, outlineWidth, outlineColor, radius],
+  )
 
   if (isRevealing) {
     return (
@@ -202,14 +187,14 @@ export function SeriesMarkers({
           />
         ))}
       </g>
-    );
+    )
   }
 
   // Stable base layer — its children come from the parent and stay
   // referentially identical when the dim wrapper re-renders for hover.
   // Plain dots render as bare circles (no component per point) — same
   // output as `StaticSeriesPointMarker`, a fraction of the mount cost.
-  const plainDots = strokeWidth <= 0 && outlineWidth <= 0;
+  const plainDots = strokeWidth <= 0 && outlineWidth <= 0
   const baseMarkers = points.map((point) =>
     plainDots ? (
       <circle
@@ -226,9 +211,9 @@ export function SeriesMarkers({
         key={`${dataKey}-${point.index}`}
         {...markerStyle}
       />
-    )
-  );
-  const activeScale = showActiveHighlight ? 1.35 : 1;
+    ),
+  )
+  const activeScale = showActiveHighlight ? 1.35 : 1
 
   return (
     <g>
@@ -248,17 +233,17 @@ export function SeriesMarkers({
         points={points}
       />
     </g>
-  );
+  )
 }
 
-SeriesMarkers.displayName = "SeriesMarkers";
+SeriesMarkers.displayName = "SeriesMarkers"
 
 interface SeriesMarkersDimWrapperProps {
-  enabled: boolean;
-  inactiveOpacity: number;
-  inactiveBlur: number;
-  seriesIndex: number;
-  children: ReactNode;
+  enabled: boolean
+  inactiveOpacity: number
+  inactiveBlur: number
+  seriesIndex: number
+  children: ReactNode
 }
 
 /**
@@ -266,8 +251,7 @@ interface SeriesMarkersDimWrapperProps {
  * hover internally so the grid (passed as `children`) keeps a stable reference
  * and React skips reconciling it when this wrapper re-renders.
  */
-const selectIsTooltipShown = (hover: ChartHoverContextValue) =>
-  hover.tooltipData !== null;
+const selectIsTooltipShown = (hover: ChartHoverContextValue) => hover.tooltipData !== null
 
 function SeriesMarkersDimWrapper({
   enabled,
@@ -276,31 +260,29 @@ function SeriesMarkersDimWrapper({
   seriesIndex,
   children,
 }: SeriesMarkersDimWrapperProps) {
-  const isHovered = useChartHoverSelector(selectIsTooltipShown);
-  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
-  const isLegendDimmed =
-    legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
-  const dimBase = enabled && (isHovered || isLegendDimmed);
+  const isHovered = useChartHoverSelector(selectIsTooltipShown)
+  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover()
+  const isLegendDimmed = legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex
+  const dimBase = enabled && (isHovered || isLegendDimmed)
   return (
     <g
       opacity={dimBase ? inactiveOpacity : 1}
       style={{
         transition: "opacity 0.15s ease-in-out, filter 0.15s ease-in-out",
-        filter:
-          dimBase && inactiveBlur > 0 ? `blur(${inactiveBlur}px)` : "none",
+        filter: dimBase && inactiveBlur > 0 ? `blur(${inactiveBlur}px)` : "none",
       }}
     >
       {children}
     </g>
-  );
+  )
 }
 
 interface SeriesMarkersActiveHighlightProps {
-  dataKey: string;
-  enabled: boolean;
-  points: PointAt[];
-  markerStyle: MarkerStyle;
-  activeScale: number;
+  dataKey: string
+  enabled: boolean
+  points: PointAt[]
+  markerStyle: MarkerStyle
+  activeScale: number
 }
 
 /**
@@ -314,20 +296,17 @@ function SeriesMarkersActiveHighlight({
   markerStyle,
   activeScale,
 }: SeriesMarkersActiveHighlightProps) {
-  const { tooltipData } = useChartHover();
+  const { tooltipData } = useChartHover()
   if (!enabled || tooltipData === null) {
-    return null;
+    return null
   }
   // Nearest-point hover (jittered scatter): only the hovered series' point.
-  if (
-    tooltipData.activeDataKey !== undefined &&
-    tooltipData.activeDataKey !== dataKey
-  ) {
-    return null;
+  if (tooltipData.activeDataKey !== undefined && tooltipData.activeDataKey !== dataKey) {
+    return null
   }
-  const activePoint = points.find((point) => point.index === tooltipData.index);
+  const activePoint = points.find((point) => point.index === tooltipData.index)
   if (!activePoint) {
-    return null;
+    return null
   }
   return (
     <StaticSeriesPointMarker
@@ -336,7 +315,7 @@ function SeriesMarkersActiveHighlight({
       scale={activeScale}
       {...markerStyle}
     />
-  );
+  )
 }
 
-export default SeriesMarkers;
+export default SeriesMarkers

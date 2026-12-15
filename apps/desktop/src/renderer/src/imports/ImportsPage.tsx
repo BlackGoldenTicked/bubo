@@ -275,7 +275,9 @@ function DonutChart({
       }))}
       size={size}
       centerLabel={centerLabel}
-      selectedId={selectedCategoryFilter === "all" ? null : activeSeg?.categoryFilterValue ?? null}
+      selectedId={
+        selectedCategoryFilter === "all" ? null : (activeSeg?.categoryFilterValue ?? null)
+      }
       formatValue={(v) => (v >= 10000 ? `¥${(v / 10000).toFixed(1)}万` : `¥${fmt(v)}`)}
       onSelect={(seg) => {
         const matched = segments.find((item) => item.categoryFilterValue === seg.id)
@@ -954,7 +956,9 @@ export function ImportsPage() {
           ) : (
             <SpendingHeatmap
               points={sorted
-                .filter((tx) => (kindFilter === "income" ? tx.flowKind === "income" : tx.flowKind === "expense"))
+                .filter((tx) =>
+                  kindFilter === "income" ? tx.flowKind === "income" : tx.flowKind === "expense",
+                )
                 .map((tx) => ({ date: tx.date, amount: tx.amount }))}
               weeks={16}
             />

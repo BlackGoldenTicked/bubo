@@ -1,34 +1,31 @@
-"use client";
+"use client"
 
-import { animate, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import type { ChartPhase } from "./chart-phase";
-import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
+import { animate, useReducedMotion } from "motion/react"
+import { useEffect, useRef, useState } from "react"
+import type { ChartPhase } from "./chart-phase"
+import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing"
 import {
   domainsEqual,
   isYDomainTweenPhase,
   resolveAnimatedYDestinationDomains,
   shouldTweenYDomain,
   type YDomain,
-} from "./y-domain-utils";
+} from "./y-domain-utils"
 
 function lerpDomain(from: YDomain, to: YDomain, progress: number): YDomain {
-  return [
-    from[0] + (to[0] - from[0]) * progress,
-    from[1] + (to[1] - from[1]) * progress,
-  ];
+  return [from[0] + (to[0] - from[0]) * progress, from[1] + (to[1] - from[1]) * progress]
 }
 
 function snapDomains(
   domains: Record<string, YDomain>,
   setAnimatedByAxis: (domains: Record<string, YDomain>) => void,
-  animatedRef: { current: Record<string, YDomain> }
+  animatedRef: { current: Record<string, YDomain> },
 ) {
   if (domainsEqual(animatedRef.current, domains)) {
-    return;
+    return
   }
-  setAnimatedByAxis(domains);
-  animatedRef.current = domains;
+  setAnimatedByAxis(domains)
+  animatedRef.current = domains
 }
 
 function tweenDomains({
@@ -40,85 +37,80 @@ function tweenDomains({
   setAnimatedByAxis,
   onSettled,
 }: {
-  destination: Record<string, YDomain>;
-  durationMs: number;
-  enabled: boolean;
-  reducedMotion: boolean | null;
-  animatedRef: { current: Record<string, YDomain> };
-  setAnimatedByAxis: (domains: Record<string, YDomain>) => void;
-  onSettled?: () => void;
+  destination: Record<string, YDomain>
+  durationMs: number
+  enabled: boolean
+  reducedMotion: boolean | null
+  animatedRef: { current: Record<string, YDomain> }
+  setAnimatedByAxis: (domains: Record<string, YDomain>) => void
+  onSettled?: () => void
 }) {
   if (domainsEqual(animatedRef.current, destination)) {
-    onSettled?.();
-    return;
+    onSettled?.()
+    return
   }
 
   if (!enabled || reducedMotion) {
-    snapDomains(destination, setAnimatedByAxis, animatedRef);
-    onSettled?.();
-    return;
+    snapDomains(destination, setAnimatedByAxis, animatedRef)
+    onSettled?.()
+    return
   }
 
-  const axisIds = Object.keys(destination);
-  const fromSnapshot = animatedRef.current;
+  const axisIds = Object.keys(destination)
+  const fromSnapshot = animatedRef.current
 
-  let needsTween = false;
+  let needsTween = false
   for (const axisId of axisIds) {
-    const from =
-      fromSnapshot[axisId] ?? destination[axisId] ?? ([0, 100] as YDomain);
-    const to = destination[axisId] ?? from;
+    const from = fromSnapshot[axisId] ?? destination[axisId] ?? ([0, 100] as YDomain)
+    const to = destination[axisId] ?? from
     if (shouldTweenYDomain(from, to)) {
-      needsTween = true;
-      break;
+      needsTween = true
+      break
     }
   }
 
   if (!needsTween) {
-    snapDomains(destination, setAnimatedByAxis, animatedRef);
-    onSettled?.();
-    return;
+    snapDomains(destination, setAnimatedByAxis, animatedRef)
+    onSettled?.()
+    return
   }
 
-  const fromByAxis: Record<string, YDomain> = {};
+  const fromByAxis: Record<string, YDomain> = {}
   for (const axisId of axisIds) {
-    fromByAxis[axisId] = fromSnapshot[axisId] ??
-      destination[axisId] ?? [0, 100];
+    fromByAxis[axisId] = fromSnapshot[axisId] ?? destination[axisId] ?? [0, 100]
   }
 
   const control = animate(0, 1, {
     duration: durationMs / 1000,
     ease: [...LINE_LOADING_PULSE_EASE],
     onUpdate: (progress) => {
-      const next: Record<string, YDomain> = {};
+      const next: Record<string, YDomain> = {}
       for (const axisId of axisIds) {
-        const from =
-          fromByAxis[axisId] ?? destination[axisId] ?? ([0, 100] as YDomain);
-        const to = destination[axisId] ?? from;
-        next[axisId] = shouldTweenYDomain(from, to)
-          ? lerpDomain(from, to, progress)
-          : to;
+        const from = fromByAxis[axisId] ?? destination[axisId] ?? ([0, 100] as YDomain)
+        const to = destination[axisId] ?? from
+        next[axisId] = shouldTweenYDomain(from, to) ? lerpDomain(from, to, progress) : to
       }
-      animatedRef.current = next;
-      setAnimatedByAxis(next);
+      animatedRef.current = next
+      setAnimatedByAxis(next)
     },
     onComplete: () => {
-      snapDomains(destination, setAnimatedByAxis, animatedRef);
-      onSettled?.();
+      snapDomains(destination, setAnimatedByAxis, animatedRef)
+      onSettled?.()
     },
-  });
+  })
 
-  return control;
+  return control
 }
 
 export interface UseAnimatedYDomainsOptions {
-  enabled: boolean;
-  durationMs: number;
-  chartPhase: ChartPhase;
-  skeletonByAxis: Record<string, YDomain>;
-  targetByAxis: Record<string, YDomain>;
-  onSettled?: () => void;
+  enabled: boolean
+  durationMs: number
+  chartPhase: ChartPhase
+  skeletonByAxis: Record<string, YDomain>
+  targetByAxis: Record<string, YDomain>
+  onSettled?: () => void
   /** When true, tweens y-domains on target changes while the chart is in the ready phase (e.g. brush zoom). */
-  tweenOnTargetChange?: boolean;
+  tweenOnTargetChange?: boolean
 }
 
 export function useAnimatedYDomains({
@@ -130,17 +122,17 @@ export function useAnimatedYDomains({
   onSettled,
   tweenOnTargetChange = false,
 }: UseAnimatedYDomainsOptions): Record<string, YDomain> {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useReducedMotion()
   const destinationByAxis = resolveAnimatedYDestinationDomains(
     chartPhase,
     skeletonByAxis,
-    targetByAxis
-  );
-  const destinationRef = useRef(destinationByAxis);
-  const skeletonRef = useRef(skeletonByAxis);
-  const targetRef = useRef(targetByAxis);
+    targetByAxis,
+  )
+  const destinationRef = useRef(destinationByAxis)
+  const skeletonRef = useRef(skeletonByAxis)
+  const targetRef = useRef(targetByAxis)
 
-  const [animatedByAxis, setAnimatedByAxis] = useState(destinationByAxis);
+  const [animatedByAxis, setAnimatedByAxis] = useState(destinationByAxis)
 
   // Only grid-tween phases and (opt-in) ready-phase target changes animate.
   // Everything else snaps — resolved during render so the new domain lands in
@@ -148,65 +140,62 @@ export function useAnimatedYDomains({
   // with the old y-scale, then re-render).
   const mayTween =
     isYDomainTweenPhase(chartPhase) ||
-    (tweenOnTargetChange &&
-      chartPhase === "ready" &&
-      enabled &&
-      !reducedMotion);
+    (tweenOnTargetChange && chartPhase === "ready" && enabled && !reducedMotion)
   if (
     !mayTween &&
     animatedByAxis !== destinationByAxis &&
     !domainsEqual(animatedByAxis, destinationByAxis)
   ) {
-    setAnimatedByAxis(destinationByAxis);
+    setAnimatedByAxis(destinationByAxis)
   }
-  const animatedRef = useRef(animatedByAxis);
-  const prevPhaseRef = useRef(chartPhase);
-  const onSettledRef = useRef(onSettled);
+  const animatedRef = useRef(animatedByAxis)
+  const prevPhaseRef = useRef(chartPhase)
+  const onSettledRef = useRef(onSettled)
 
   // Latest-value mirrors for the effects / animation callbacks below. Synced
   // in an effect (not during render) and declared first so they are current
   // before the tween effects run in the same commit.
   useEffect(() => {
-    destinationRef.current = destinationByAxis;
-    skeletonRef.current = skeletonByAxis;
-    targetRef.current = targetByAxis;
-    onSettledRef.current = onSettled;
-  });
+    destinationRef.current = destinationByAxis
+    skeletonRef.current = skeletonByAxis
+    targetRef.current = targetByAxis
+    onSettledRef.current = onSettled
+  })
 
   useEffect(() => {
-    animatedRef.current = animatedByAxis;
-  }, [animatedByAxis]);
+    animatedRef.current = animatedByAxis
+  }, [animatedByAxis])
 
   useEffect(() => {
     if (prevPhaseRef.current === chartPhase) {
-      return;
+      return
     }
-    prevPhaseRef.current = chartPhase;
+    prevPhaseRef.current = chartPhase
 
     const settle = () => {
-      onSettledRef.current?.();
-    };
+      onSettledRef.current?.()
+    }
 
     // Keep grid spacing frozen while the series exits the viewport.
     if (chartPhase === "exiting") {
-      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef);
-      return;
+      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef)
+      return
     }
     if (chartPhase === "exitingReady") {
-      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef);
-      return;
+      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef)
+      return
     }
     if (chartPhase === "loading") {
-      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef);
-      return;
+      snapDomains(skeletonRef.current, setAnimatedByAxis, animatedRef)
+      return
     }
     if (chartPhase === "revealing" || chartPhase === "ready") {
-      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef);
-      return;
+      snapDomains(targetRef.current, setAnimatedByAxis, animatedRef)
+      return
     }
 
     if (!isYDomainTweenPhase(chartPhase)) {
-      return;
+      return
     }
 
     const control = tweenDomains({
@@ -217,26 +206,26 @@ export function useAnimatedYDomains({
       animatedRef,
       setAnimatedByAxis,
       onSettled: settle,
-    });
+    })
 
-    return () => control?.stop();
-  }, [chartPhase, durationMs, enabled, reducedMotion]);
+    return () => control?.stop()
+  }, [chartPhase, durationMs, enabled, reducedMotion])
 
-  const targetSignature = JSON.stringify(targetByAxis);
-  const prevTargetSignatureRef = useRef(targetSignature);
+  const targetSignature = JSON.stringify(targetByAxis)
+  const prevTargetSignatureRef = useRef(targetSignature)
 
   useEffect(() => {
-    const inLivePhase = chartPhase === "ready" || chartPhase === "revealing";
+    const inLivePhase = chartPhase === "ready" || chartPhase === "revealing"
 
     if (!inLivePhase) {
-      prevTargetSignatureRef.current = targetSignature;
-      return;
+      prevTargetSignatureRef.current = targetSignature
+      return
     }
 
     if (prevTargetSignatureRef.current === targetSignature) {
-      return;
+      return
     }
-    prevTargetSignatureRef.current = targetSignature;
+    prevTargetSignatureRef.current = targetSignature
 
     if (tweenOnTargetChange && chartPhase === "ready") {
       const control = tweenDomains({
@@ -247,20 +236,13 @@ export function useAnimatedYDomains({
         animatedRef,
         setAnimatedByAxis,
         onSettled: () => onSettledRef.current?.(),
-      });
+      })
 
-      return () => control?.stop();
+      return () => control?.stop()
     }
 
-    snapDomains(targetRef.current, setAnimatedByAxis, animatedRef);
-  }, [
-    chartPhase,
-    durationMs,
-    enabled,
-    reducedMotion,
-    targetSignature,
-    tweenOnTargetChange,
-  ]);
+    snapDomains(targetRef.current, setAnimatedByAxis, animatedRef)
+  }, [chartPhase, durationMs, enabled, reducedMotion, targetSignature, tweenOnTargetChange])
 
-  return mayTween ? animatedByAxis : destinationByAxis;
+  return mayTween ? animatedByAxis : destinationByAxis
 }

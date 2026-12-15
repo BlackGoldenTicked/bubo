@@ -1,78 +1,73 @@
-"use client";
+"use client"
 
-import { m } from "motion/react";
-import { memo, useMemo } from "react";
-import {
-  chartCssVars,
-  useChart,
-  useChartStable,
-  useYScale,
-} from "./chart-context";
-import { useChartLegendHover } from "./chart-legend-hover";
-import { transitionWithDelay } from "./motion-utils";
+import { m } from "motion/react"
+import { memo, useMemo } from "react"
+import { chartCssVars, useChart, useChartStable, useYScale } from "./chart-context"
+import { useChartLegendHover } from "./chart-legend-hover"
+import { transitionWithDelay } from "./motion-utils"
 
 export interface BarLollipopProps {
   /** Key of the numeric value in each datum. Negative values hang below zero. */
-  dataKey: string;
-  yAxisId?: string | number;
+  dataKey: string
+  yAxisId?: string | number
   /** Dot color. Default: var(--chart-line-primary) */
-  fill?: string;
+  fill?: string
   /**
    * Datum key holding a per-row dot color (e.g. a status tier). When the datum
    * has a string there, it replaces `fill` for that row.
    */
-  colorKey?: string;
+  colorKey?: string
   /** Tooltip dot color (BarChart reads it for the series). Default: `fill` */
-  stroke?: string;
+  stroke?: string
   /** Dot radius in px. Default: 6 */
-  radius?: number;
+  radius?: number
   /** Extra radius on the hovered dot in px. Default: 1.5 */
-  activeRadiusOffset?: number;
+  activeRadiusOffset?: number
   /** Soft halo behind the hovered dot. Default: true */
-  showHalo?: boolean;
+  showHalo?: boolean
   /** Stem color. Default: var(--chart-foreground-muted) */
-  stemStroke?: string;
+  stemStroke?: string
   /** Stem width in px. Default: 1.5 */
-  stemWidth?: number;
+  stemWidth?: number
   /** Stem dash pattern; `""` draws a solid stem. Default: "4,4" */
-  stemDasharray?: string;
+  stemDasharray?: string
   /** Stem opacity at rest (hovered stems go to 0.9). Default: 0.45 */
-  stemOpacity?: number;
+  stemOpacity?: number
   /** Space between the stem end and the dot edge in px. Default: 3 */
-  stemGap?: number;
+  stemGap?: number
   /** Solid zero line across the plot. Default: true */
-  showBaseline?: boolean;
+  showBaseline?: boolean
   /** Rounded full-height pill behind the hovered column. Default: true */
-  showHighlight?: boolean;
+  showHighlight?: boolean
   /** Highlight pill width in px. Default: `radius * 4` */
-  highlightWidth?: number;
+  highlightWidth?: number
   /** Highlight pill opacity. Default: 0.06 */
-  highlightOpacity?: number;
+  highlightOpacity?: number
   /** Opacity of the other columns while one is hovered. Default: 1 (no fade) */
-  fadedOpacity?: number;
+  fadedOpacity?: number
   /**
    * Fade rows to 0.2 when this returns true — e.g. rows outside the tier
    * hovered in a legend. Series-level legend hover dims the whole series.
    */
-  dimRow?: (datum: Record<string, unknown>, index: number) => boolean;
+  dimRow?: (datum: Record<string, unknown>, index: number) => boolean
   /** Grow the stems out of the baseline on enter. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /** Delay between columns in seconds. Default: spreads 40% of the reveal across rows */
-  staggerDelay?: number;
+  staggerDelay?: number
   /** Gap between grouped series in px. Default: 4 */
-  groupGap?: number;
+  groupGap?: number
 }
 
-const HOVER_TRANSITION = "150ms ease-out";
+const HOVER_TRANSITION = "150ms ease-out"
 /** Opacity of rows dimmed by legend hover or `dimRow`. */
-const DIMMED_OPACITY = 0.2;
+const DIMMED_OPACITY = 0.2
 
 interface LollipopShape {
-  key: string;
-  x: number;
-  valueY: number;
-  color: string;
-  index: number;
+  key: string
+  x: number
+  valueY: number
+  color: string
+  index: number
 }
 
 /** Rows → dot centres for one series (skips non-numeric values). */
@@ -85,45 +80,42 @@ function useLollipopShapes({
   seriesCount,
   valueScale,
 }: {
-  dataKey: string;
-  colorKey?: string;
-  fill: string;
-  groupGap: number;
-  seriesIndex: number;
-  seriesCount: number;
-  valueScale: (value: number) => number | undefined;
+  dataKey: string
+  colorKey?: string
+  fill: string
+  groupGap: number
+  seriesIndex: number
+  seriesCount: number
+  valueScale: (value: number) => number | undefined
 }): LollipopShape[] {
-  const { data, barScale, bandWidth = 0, barXAccessor } = useChartStable();
+  const { data, barScale, bandWidth = 0, barXAccessor } = useChartStable()
   return useMemo(() => {
     if (!(barScale && barXAccessor)) {
-      return [];
+      return []
     }
-    const effectiveGroupGap = seriesCount > 1 ? groupGap : 0;
+    const effectiveGroupGap = seriesCount > 1 ? groupGap : 0
     const slotWidth =
       seriesCount > 0
         ? (bandWidth - effectiveGroupGap * (seriesCount - 1)) / seriesCount
-        : bandWidth;
-    const shapes: LollipopShape[] = [];
+        : bandWidth
+    const shapes: LollipopShape[] = []
     data.forEach((datum, index) => {
-      const value = datum[dataKey];
+      const value = datum[dataKey]
       if (typeof value !== "number" || Number.isNaN(value)) {
-        return;
+        return
       }
-      const category = barXAccessor(datum);
-      const bandPos = barScale(category) ?? 0;
-      const rowColor = colorKey ? datum[colorKey] : undefined;
+      const category = barXAccessor(datum)
+      const bandPos = barScale(category) ?? 0
+      const rowColor = colorKey ? datum[colorKey] : undefined
       shapes.push({
         key: `${dataKey}-${category}`,
-        x:
-          bandPos +
-          seriesIndex * (slotWidth + effectiveGroupGap) +
-          slotWidth / 2,
+        x: bandPos + seriesIndex * (slotWidth + effectiveGroupGap) + slotWidth / 2,
         valueY: valueScale(value) ?? 0,
         color: typeof rowColor === "string" ? rowColor : fill,
         index,
-      });
-    });
-    return shapes;
+      })
+    })
+    return shapes
   }, [
     data,
     barScale,
@@ -136,25 +128,25 @@ function useLollipopShapes({
     seriesIndex,
     seriesCount,
     valueScale,
-  ]);
+  ])
 }
 
 interface LollipopStemProps {
-  shape: LollipopShape;
-  baselineY: number;
-  radius: number;
-  activeRadiusOffset: number;
-  showHalo: boolean;
-  stemStroke: string;
-  stemWidth: number;
-  stemDasharray: string;
-  stemOpacity: number;
-  stemGap: number;
-  isActive: boolean;
-  isFaded: boolean;
-  fadedOpacity: number;
-  animate: boolean;
-  delaySeconds: number;
+  shape: LollipopShape
+  baselineY: number
+  radius: number
+  activeRadiusOffset: number
+  showHalo: boolean
+  stemStroke: string
+  stemWidth: number
+  stemDasharray: string
+  stemOpacity: number
+  stemGap: number
+  isActive: boolean
+  isFaded: boolean
+  fadedOpacity: number
+  animate: boolean
+  delaySeconds: number
 }
 
 const LollipopStem = memo(function LollipopStem({
@@ -174,20 +166,17 @@ const LollipopStem = memo(function LollipopStem({
   animate,
   delaySeconds,
 }: LollipopStemProps) {
-  const { enterTransition, revealEpoch = 0 } = useChartStable();
-  const length = shape.valueY - baselineY;
-  const direction = Math.sign(length) || 1;
-  const reach = radius + stemGap;
-  const stemEnd = shape.valueY - direction * reach;
-  const hasStem = Math.abs(length) > reach;
-  const transition = transitionWithDelay(enterTransition, delaySeconds);
-  const enterKey = `${shape.key}-${revealEpoch}`;
+  const { enterTransition, revealEpoch = 0 } = useChartStable()
+  const length = shape.valueY - baselineY
+  const direction = Math.sign(length) || 1
+  const reach = radius + stemGap
+  const stemEnd = shape.valueY - direction * reach
+  const hasStem = Math.abs(length) > reach
+  const transition = transitionWithDelay(enterTransition, delaySeconds)
+  const enterKey = `${shape.key}-${revealEpoch}`
 
   return (
-    <g
-      opacity={isFaded ? fadedOpacity : 1}
-      style={{ transition: `opacity ${HOVER_TRANSITION}` }}
-    >
+    <g opacity={isFaded ? fadedOpacity : 1} style={{ transition: `opacity ${HOVER_TRANSITION}` }}>
       {hasStem ? (
         <m.line
           animate={{ y2: stemEnd }}
@@ -231,8 +220,8 @@ const LollipopStem = memo(function LollipopStem({
         />
       </m.g>
     </g>
-  );
-});
+  )
+})
 
 /** Soft full-height pill behind the hovered column (series 0 draws it once). */
 function LollipopHighlight({
@@ -240,12 +229,12 @@ function LollipopHighlight({
   width,
   opacity,
 }: {
-  x: number | null;
-  width: number;
-  opacity: number;
+  x: number | null
+  width: number
+  opacity: number
 }) {
-  const { innerHeight, margin } = useChartStable();
-  const overshoot = margin.top / 4;
+  const { innerHeight, margin } = useChartStable()
+  const overshoot = margin.top / 4
   return (
     <rect
       fill={chartCssVars.foreground}
@@ -259,7 +248,7 @@ function LollipopHighlight({
       x={(x ?? 0) - width / 2}
       y={-overshoot}
     />
-  );
+  )
 }
 
 /**
@@ -300,12 +289,12 @@ export function BarLollipop({
     animationDuration,
     data,
     hoveredBarIndex = null,
-  } = useChart();
-  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
+  } = useChart()
+  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover()
 
-  const lineIndex = lines.findIndex((line) => line.dataKey === dataKey);
-  const seriesIndex = Math.max(lineIndex, 0);
-  const valueScale = useYScale(yAxisId ?? lines[seriesIndex]?.yAxisId);
+  const lineIndex = lines.findIndex((line) => line.dataKey === dataKey)
+  const seriesIndex = Math.max(lineIndex, 0)
+  const valueScale = useYScale(yAxisId ?? lines[seriesIndex]?.yAxisId)
   const shapes = useLollipopShapes({
     dataKey,
     colorKey,
@@ -314,25 +303,19 @@ export function BarLollipop({
     seriesIndex,
     seriesCount: lines.length,
     valueScale,
-  });
+  })
 
   if (orientation === "horizontal" || stacked) {
-    return null;
+    return null
   }
 
-  const baselineY = valueScale(0) ?? innerHeight;
-  const isLegendDimmed =
-    legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
+  const baselineY = valueScale(0) ?? innerHeight
+  const isLegendDimmed = legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex
   const staggerSeconds =
-    staggerDelay ??
-    (data.length > 1
-      ? ((animationDuration || 1100) * 0.4) / 1000 / data.length
-      : 0);
-  const isLeadSeries = seriesIndex === 0;
+    staggerDelay ?? (data.length > 1 ? ((animationDuration || 1100) * 0.4) / 1000 / data.length : 0)
+  const isLeadSeries = seriesIndex === 0
   const activeShape =
-    hoveredBarIndex === null
-      ? undefined
-      : shapes.find((shape) => shape.index === hoveredBarIndex);
+    hoveredBarIndex === null ? undefined : shapes.find((shape) => shape.index === hoveredBarIndex)
 
   return (
     <g data-bar-lollipop={dataKey} style={{ pointerEvents: "none" }}>
@@ -354,12 +337,10 @@ export function BarLollipop({
         />
       ) : null}
       {shapes.map((shape) => {
-        const datum = data[shape.index];
+        const datum = data[shape.index]
         const isRowDimmed =
           isLegendDimmed ||
-          (dimRow !== undefined &&
-            datum !== undefined &&
-            dimRow(datum, shape.index));
+          (dimRow !== undefined && datum !== undefined && dimRow(datum, shape.index))
         return (
           <LollipopStem
             activeRadiusOffset={activeRadiusOffset}
@@ -368,10 +349,7 @@ export function BarLollipop({
             delaySeconds={shape.index * staggerSeconds}
             fadedOpacity={isRowDimmed ? DIMMED_OPACITY : fadedOpacity}
             isActive={shape.index === hoveredBarIndex}
-            isFaded={
-              isRowDimmed ||
-              (hoveredBarIndex !== null && shape.index !== hoveredBarIndex)
-            }
+            isFaded={isRowDimmed || (hoveredBarIndex !== null && shape.index !== hoveredBarIndex)}
             key={shape.key}
             radius={radius}
             shape={shape}
@@ -382,12 +360,12 @@ export function BarLollipop({
             stemStroke={stemStroke}
             stemWidth={stemWidth}
           />
-        );
+        )
       })}
     </g>
-  );
+  )
 }
 
-BarLollipop.displayName = "BarLollipop";
+BarLollipop.displayName = "BarLollipop"
 
-export default BarLollipop;
+export default BarLollipop

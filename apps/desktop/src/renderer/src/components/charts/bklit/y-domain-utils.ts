@@ -1,64 +1,64 @@
-import { scaleLinear } from "d3-scale";
-import type { LineConfig } from "./chart-context";
-import { type ChartPhase, Y_DOMAIN_TWEEN_SKIP_THRESHOLD } from "./chart-phase";
-import { groupLinesByYAxisId, normalizeYAxisId } from "./y-axis-scales";
+import { scaleLinear } from "d3-scale"
+import type { LineConfig } from "./chart-context"
+import { type ChartPhase, Y_DOMAIN_TWEEN_SKIP_THRESHOLD } from "./chart-phase"
+import { groupLinesByYAxisId, normalizeYAxisId } from "./y-axis-scales"
 
-export type YDomain = [number, number];
+export type YDomain = [number, number]
 
 /**
  * Per-axis y-domain override: a fixed `[min, max]`, or a function that
  * receives the auto domain (before `nice()`) and returns the one to use —
  * e.g. `([, max]) => [0, max * 3]` to push volume bars into the bottom third.
  */
-export type YDomainOverride = YDomain | ((auto: YDomain) => YDomain);
+export type YDomainOverride = YDomain | ((auto: YDomain) => YDomain)
 
 export function applyYDomainOverride(
   auto: YDomain,
-  override: YDomainOverride | undefined
+  override: YDomainOverride | undefined,
 ): YDomain {
   if (!override) {
-    return auto;
+    return auto
   }
-  return typeof override === "function" ? override(auto) : override;
+  return typeof override === "function" ? override(auto) : override
 }
 
 export interface NumericExtents {
-  minValue: number;
-  maxValue: number;
+  minValue: number
+  maxValue: number
 }
 
 /** Min / max over every numeric `dataKeys` value. `{ 0, 100 }` when none are numeric. */
 export function collectNumericExtents(
   data: Record<string, unknown>[],
-  dataKeys: string[]
+  dataKeys: string[],
 ): NumericExtents {
-  let minValue = Number.POSITIVE_INFINITY;
-  let maxValue = Number.NEGATIVE_INFINITY;
+  let minValue = Number.POSITIVE_INFINITY
+  let maxValue = Number.NEGATIVE_INFINITY
 
   const include = (v: unknown) => {
     if (typeof v === "number" && Number.isFinite(v)) {
-      minValue = Math.min(minValue, v);
-      maxValue = Math.max(maxValue, v);
+      minValue = Math.min(minValue, v)
+      maxValue = Math.max(maxValue, v)
     }
-  };
+  }
 
   for (const d of data) {
     for (const key of dataKeys) {
-      const value = d[key];
+      const value = d[key]
       // Arrays (e.g. box plot outliers) count each number in them.
       if (Array.isArray(value)) {
-        value.forEach(include);
+        value.forEach(include)
       } else {
-        include(value);
+        include(value)
       }
     }
   }
 
   if (minValue === Number.POSITIVE_INFINITY) {
-    return { minValue: 0, maxValue: 100 };
+    return { minValue: 0, maxValue: 100 }
   }
 
-  return { minValue, maxValue };
+  return { minValue, maxValue }
 }
 
 /**
@@ -68,21 +68,21 @@ export function collectNumericExtents(
 export function resolveTimeSeriesYDomain(
   data: Record<string, unknown>[],
   dataKeys: string[],
-  yScaleDomainMax: number | undefined
+  yScaleDomainMax: number | undefined,
 ): YDomain {
   if (yScaleDomainMax != null && yScaleDomainMax > 0) {
-    return [0, yScaleDomainMax * 1.1];
+    return [0, yScaleDomainMax * 1.1]
   }
 
-  const { minValue, maxValue } = collectNumericExtents(data, dataKeys);
+  const { minValue, maxValue } = collectNumericExtents(data, dataKeys)
 
   if (minValue >= 0) {
-    const top = maxValue <= 0 ? 100 : maxValue * 1.1;
-    return [0, top];
+    const top = maxValue <= 0 ? 100 : maxValue * 1.1
+    return [0, top]
   }
 
-  const padding = (maxValue - minValue) * 0.05 || 1;
-  return [minValue - padding, maxValue + padding];
+  const padding = (maxValue - minValue) * 0.05 || 1
+  return [minValue - padding, maxValue + padding]
 }
 
 /**
@@ -91,11 +91,11 @@ export function resolveTimeSeriesYDomain(
  */
 export function resolveFloatingYDomain(
   data: Record<string, unknown>[],
-  dataKeys: string[]
+  dataKeys: string[],
 ): YDomain {
-  const { minValue, maxValue } = collectNumericExtents(data, dataKeys);
-  const padding = (maxValue - minValue) * 0.05 || 1;
-  return [minValue - padding, maxValue + padding];
+  const { minValue, maxValue } = collectNumericExtents(data, dataKeys)
+  const padding = (maxValue - minValue) * 0.05 || 1
+  return [minValue - padding, maxValue + padding]
 }
 
 /**
@@ -106,31 +106,31 @@ export function resolveFloatingYDomain(
 export function collectBarValueExtents(
   data: Record<string, unknown>[],
   dataKeys: string[],
-  stacked: boolean
+  stacked: boolean,
 ): NumericExtents {
   if (!stacked) {
-    return collectNumericExtents(data, dataKeys);
+    return collectNumericExtents(data, dataKeys)
   }
-  let minValue = 0;
-  let maxValue = 0;
+  let minValue = 0
+  let maxValue = 0
   for (const d of data) {
-    let positiveTotal = 0;
-    let negativeTotal = 0;
+    let positiveTotal = 0
+    let negativeTotal = 0
     for (const key of dataKeys) {
-      const value = d[key];
+      const value = d[key]
       if (typeof value !== "number" || !Number.isFinite(value)) {
-        continue;
+        continue
       }
       if (value >= 0) {
-        positiveTotal += value;
+        positiveTotal += value
       } else {
-        negativeTotal += value;
+        negativeTotal += value
       }
     }
-    minValue = Math.min(minValue, negativeTotal);
-    maxValue = Math.max(maxValue, positiveTotal);
+    minValue = Math.min(minValue, negativeTotal)
+    maxValue = Math.max(maxValue, positiveTotal)
   }
-  return { minValue, maxValue };
+  return { minValue, maxValue }
 }
 
 /**
@@ -139,34 +139,34 @@ export function collectBarValueExtents(
  */
 export function computeDivergingStackOffsets(
   data: Record<string, unknown>[],
-  dataKeys: string[]
+  dataKeys: string[],
 ): Map<number, Map<string, number>> {
-  const offsets = new Map<number, Map<string, number>>();
+  const offsets = new Map<number, Map<string, number>>()
   for (let i = 0; i < data.length; i++) {
-    const row = data[i];
+    const row = data[i]
     if (!row) {
-      continue;
+      continue
     }
-    const pointOffsets = new Map<string, number>();
-    let positiveTotal = 0;
-    let negativeTotal = 0;
+    const pointOffsets = new Map<string, number>()
+    let positiveTotal = 0
+    let negativeTotal = 0
     for (const key of dataKeys) {
-      const value = row[key];
+      const value = row[key]
       if (typeof value === "number" && Number.isFinite(value)) {
         if (value < 0) {
-          pointOffsets.set(key, negativeTotal);
-          negativeTotal += value;
+          pointOffsets.set(key, negativeTotal)
+          negativeTotal += value
         } else {
-          pointOffsets.set(key, positiveTotal);
-          positiveTotal += value;
+          pointOffsets.set(key, positiveTotal)
+          positiveTotal += value
         }
       } else {
-        pointOffsets.set(key, 0);
+        pointOffsets.set(key, 0)
       }
     }
-    offsets.set(i, pointOffsets);
+    offsets.set(i, pointOffsets)
   }
-  return offsets;
+  return offsets
 }
 
 /**
@@ -179,26 +179,26 @@ export function computeDivergingStackOffsets(
 export function stackSegmentPosition(
   row: Record<string, unknown>,
   dataKeys: string[],
-  dataKey: string
+  dataKey: string,
 ): { index: number; isLast: boolean } {
-  const isNegative = (value: unknown) => typeof value === "number" && value < 0;
-  const negative = isNegative(row[dataKey]);
-  let index = 0;
-  let seen = false;
+  const isNegative = (value: unknown) => typeof value === "number" && value < 0
+  const negative = isNegative(row[dataKey])
+  let index = 0
+  let seen = false
   for (const key of dataKeys) {
     if (key === dataKey) {
-      seen = true;
-      continue;
+      seen = true
+      continue
     }
     if (isNegative(row[key]) !== negative) {
-      continue;
+      continue
     }
     if (seen) {
-      return { index, isLast: false };
+      return { index, isLast: false }
     }
-    index++;
+    index++
   }
-  return { index, isLast: true };
+  return { index, isLast: true }
 }
 
 /**
@@ -207,16 +207,13 @@ export function stackSegmentPosition(
  * when there is no positive value), and a padded min..max stretched to
  * include zero once any value is negative.
  */
-export function resolveBarValueDomain({
-  minValue,
-  maxValue,
-}: NumericExtents): YDomain {
+export function resolveBarValueDomain({ minValue, maxValue }: NumericExtents): YDomain {
   if (minValue >= 0) {
-    return [0, (maxValue > 0 ? maxValue : 100) * 1.1];
+    return [0, (maxValue > 0 ? maxValue : 100) * 1.1]
   }
 
-  const padding = (maxValue - minValue) * 0.05 || 1;
-  return [Math.min(0, minValue - padding), Math.max(0, maxValue + padding)];
+  const padding = (maxValue - minValue) * 0.05 || 1
+  return [Math.min(0, minValue - padding), Math.max(0, maxValue + padding)]
 }
 
 /**
@@ -228,25 +225,24 @@ export function resolveComposedBarValueDomain(
   data: Record<string, unknown>[],
   barKeys: string[],
   otherKeys: string[],
-  stacked: boolean
+  stacked: boolean,
 ): YDomain {
-  const bars = collectBarValueExtents(data, barKeys, stacked);
-  const others =
-    otherKeys.length > 0 ? collectNumericExtents(data, otherKeys) : bars;
-  const minValue = Math.min(0, bars.minValue, others.minValue);
-  const maxValue = Math.max(0, bars.maxValue, others.maxValue);
+  const bars = collectBarValueExtents(data, barKeys, stacked)
+  const others = otherKeys.length > 0 ? collectNumericExtents(data, otherKeys) : bars
+  const minValue = Math.min(0, bars.minValue, others.minValue)
+  const maxValue = Math.max(0, bars.maxValue, others.maxValue)
   if (minValue >= 0) {
-    return [0, maxValue <= 0 ? 100 : maxValue * 1.1];
+    return [0, maxValue <= 0 ? 100 : maxValue * 1.1]
   }
-  const padding = (maxValue - minValue) * 0.05 || 1;
-  return [minValue - padding, maxValue + padding];
+  const padding = (maxValue - minValue) * 0.05 || 1
+  return [minValue - padding, maxValue + padding]
 }
 
 /** Apply d3 `nice()` to raw domain endpoints for stable grid ticks. */
 export function niceYDomain(domain: YDomain): YDomain {
-  const scale = scaleLinear().domain(domain).nice().range([0, 1]);
-  const niceDomain = scale.domain();
-  return [niceDomain[0] ?? domain[0], niceDomain[1] ?? domain[1]];
+  const scale = scaleLinear().domain(domain).nice().range([0, 1])
+  const niceDomain = scale.domain()
+  return [niceDomain[0] ?? domain[0], niceDomain[1] ?? domain[1]]
 }
 
 /**
@@ -254,60 +250,49 @@ export function niceYDomain(domain: YDomain): YDomain {
  * When in doubt callers should tween — beauty wins over micro-optimization.
  */
 export function shouldTweenYDomain(from: YDomain, to: YDomain): boolean {
-  const span = Math.max(
-    Math.abs(to[1] - to[0]),
-    Math.abs(from[1] - from[0]),
-    1
-  );
-  const deltaMin = Math.abs(to[0] - from[0]) / span;
-  const deltaMax = Math.abs(to[1] - from[1]) / span;
-  return (
-    deltaMin >= Y_DOMAIN_TWEEN_SKIP_THRESHOLD ||
-    deltaMax >= Y_DOMAIN_TWEEN_SKIP_THRESHOLD
-  );
+  const span = Math.max(Math.abs(to[1] - to[0]), Math.abs(from[1] - from[0]), 1)
+  const deltaMin = Math.abs(to[0] - from[0]) / span
+  const deltaMax = Math.abs(to[1] - from[1]) / span
+  return deltaMin >= Y_DOMAIN_TWEEN_SKIP_THRESHOLD || deltaMax >= Y_DOMAIN_TWEEN_SKIP_THRESHOLD
 }
 
 /** Phases where the chart shows loading chrome (shimmer, pulse, label). */
 export function isLoadingChromePhase(phase: ChartPhase): boolean {
-  return phase === "loading" || phase === "revealingLoading";
+  return phase === "loading" || phase === "revealingLoading"
 }
 
 /** Phases where grid lines use loading stroke styling (muted / dashed chrome). */
 export function isLoadingGridChromePhase(phase: ChartPhase): boolean {
-  return (
-    phase === "loading" || phase === "exiting" || phase === "gridTweenLoading"
-  );
+  return phase === "loading" || phase === "exiting" || phase === "gridTweenLoading"
 }
 
 /** Phases where Y-domain tween runs after the series has exited. */
 export function isYDomainTweenPhase(phase: ChartPhase): boolean {
-  return phase === "gridTweenLoading" || phase === "gridTweenReady";
+  return phase === "gridTweenLoading" || phase === "gridTweenReady"
 }
 
 /** Phases where {@link ReferenceArea} bands are shown (fade in/out on transitions). */
 export function isReferenceAreaVisiblePhase(phase: ChartPhase): boolean {
-  return (
-    phase === "ready" || phase === "revealing" || phase === "gridTweenReady"
-  );
+  return phase === "ready" || phase === "revealing" || phase === "gridTweenReady"
 }
 
 export function resolveAnimatedYDestinationDomains(
   chartPhase: ChartPhase,
   skeletonByAxis: Record<string, YDomain>,
-  targetByAxis: Record<string, YDomain>
+  targetByAxis: Record<string, YDomain>,
 ): Record<string, YDomain> {
   switch (chartPhase) {
     case "loading":
     case "exiting":
     case "gridTweenLoading":
-      return skeletonByAxis;
+      return skeletonByAxis
     case "exitingReady":
     case "gridTweenReady":
     case "revealing":
     case "ready":
-      return targetByAxis;
+      return targetByAxis
     default:
-      return targetByAxis;
+      return targetByAxis
   }
 }
 
@@ -316,74 +301,71 @@ export function computeYDomainsByAxis({
   resolveDomain,
   extraKeysByAxis,
 }: {
-  lines: LineConfig[];
+  lines: LineConfig[]
   /** Raw domain for one axis; `axisId` is normalised (`"left"` by default). */
-  resolveDomain: (dataKeys: string[], axisId: string) => YDomain;
+  resolveDomain: (dataKeys: string[], axisId: string) => YDomain
   /**
    * Additional value keys per axis that extend the domain without being
    * series (e.g. `<Band>` upper/lower keys). Axes with only extra keys still
    * get a domain.
    */
-  extraKeysByAxis?: Record<string, string[]>;
+  extraKeysByAxis?: Record<string, string[]>
 }): Record<string, YDomain> {
-  const keysByAxis = new Map<string, string[]>();
+  const keysByAxis = new Map<string, string[]>()
   for (const [axisId, axisLines] of groupLinesByYAxisId(lines)) {
     keysByAxis.set(
       normalizeYAxisId(axisId),
-      axisLines.map((line) => line.plotKey ?? line.dataKey)
-    );
+      axisLines.map((line) => line.plotKey ?? line.dataKey),
+    )
   }
   for (const [axisId, extraKeys] of Object.entries(extraKeysByAxis ?? {})) {
-    const id = normalizeYAxisId(axisId);
-    const keys = keysByAxis.get(id) ?? [];
-    keysByAxis.set(id, [
-      ...keys,
-      ...extraKeys.filter((key) => !keys.includes(key)),
-    ]);
+    const id = normalizeYAxisId(axisId)
+    const keys = keysByAxis.get(id) ?? []
+    keysByAxis.set(id, [...keys, ...extraKeys.filter((key) => !keys.includes(key))])
   }
 
-  const domains: Record<string, YDomain> = {};
+  const domains: Record<string, YDomain> = {}
   for (const [axisId, dataKeys] of keysByAxis) {
-    domains[axisId] = niceYDomain(resolveDomain(dataKeys, axisId));
+    domains[axisId] = niceYDomain(resolveDomain(dataKeys, axisId))
   }
 
   if (!domains.left) {
-    domains.left = niceYDomain([0, 100]);
+    domains.left = niceYDomain([0, 100])
   }
 
-  return domains;
+  return domains
 }
 
 /** Merge domain maps, normalizing axis ids to strings. */
 export function mergeYDomainRecords(
   ...records: Record<string, YDomain>[]
 ): Record<string, YDomain> {
-  const merged: Record<string, YDomain> = {};
+  const merged: Record<string, YDomain> = {}
   for (const record of records) {
     for (const [axisId, domain] of Object.entries(record)) {
-      merged[normalizeYAxisId(axisId)] = domain;
+      merged[normalizeYAxisId(axisId)] = domain
     }
   }
-  return merged;
+  return merged
 }
 
 export function domainsEqual(
   left: Record<string, YDomain>,
-  right: Record<string, YDomain>
+  right: Record<string, YDomain>,
 ): boolean {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
   if (leftKeys.length !== rightKeys.length) {
-    return false;
+    return false
   }
 
   for (const axisId of leftKeys) {
-    const from = left[axisId];
-    const to = right[axisId];
+    const from = left[axisId]
+    const to = right[axisId]
     if (!(from && to) || from[0] !== to[0] || from[1] !== to[1]) {
-      return false;
+      return false
     }
   }
 
-  return true;
+  return true
 }

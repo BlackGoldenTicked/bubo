@@ -1,34 +1,29 @@
-"use client";
+"use client"
 
-import { m, type Transition } from "motion/react";
-import { useMemo } from "react";
-import {
-  chartCssVars,
-  useChartHoverSelector,
-  useChartStable,
-  useYScale,
-} from "./chart-context";
-import { useChartLegendHover } from "./chart-legend-hover";
-import { transitionWithDelay } from "./motion-utils";
+import { m, type Transition } from "motion/react"
+import { useMemo } from "react"
+import { chartCssVars, useChartHoverSelector, useChartStable, useYScale } from "./chart-context"
+import { useChartLegendHover } from "./chart-legend-hover"
+import { transitionWithDelay } from "./motion-utils"
 
-const HOVER_TRANSITION = "opacity 0.15s ease-in-out";
+const HOVER_TRANSITION = "opacity 0.15s ease-in-out"
 
 interface BarSlot {
-  index: number;
+  index: number
   /** Category-axis centre of the bar. */
-  center: number;
+  center: number
   /** Bar thickness along the category axis. */
-  width: number;
-  datum: Record<string, unknown>;
+  width: number
+  datum: Record<string, unknown>
 }
 
 interface BarSlotLayout {
-  slots: BarSlot[];
-  isHorizontal: boolean;
-  valueScale: (value: number) => number | undefined;
-  seriesIndex: number;
+  slots: BarSlot[]
+  isHorizontal: boolean
+  valueScale: (value: number) => number | undefined
+  seriesIndex: number
   /** Seconds between rows, matching `Bar`'s enter stagger. */
-  staggerSeconds: number;
+  staggerSeconds: number
 }
 
 /**
@@ -39,7 +34,7 @@ interface BarSlotLayout {
 function useBarSlots(
   barKey: string | undefined,
   groupGap: number,
-  yAxisId: string | number | undefined
+  yAxisId: string | number | undefined,
 ): BarSlotLayout | null {
   const {
     data,
@@ -50,101 +45,71 @@ function useBarSlots(
     bandWidth = 0,
     barXAccessor,
     animationDuration,
-  } = useChartStable();
-  const lineIndex = barKey
-    ? lines.findIndex((line) => line.dataKey === barKey)
-    : 0;
-  const seriesIndex = Math.max(lineIndex, 0);
-  const valueScale = useYScale(yAxisId ?? lines[seriesIndex]?.yAxisId);
-  const seriesCount = Math.max(lines.length, 1);
+  } = useChartStable()
+  const lineIndex = barKey ? lines.findIndex((line) => line.dataKey === barKey) : 0
+  const seriesIndex = Math.max(lineIndex, 0)
+  const valueScale = useYScale(yAxisId ?? lines[seriesIndex]?.yAxisId)
+  const seriesCount = Math.max(lines.length, 1)
 
   const slots = useMemo(() => {
     if (!(barScale && barXAccessor) || stacked) {
-      return null;
+      return null
     }
-    const gap = seriesCount > 1 ? groupGap : 0;
-    const width = (bandWidth - gap * (seriesCount - 1)) / seriesCount;
+    const gap = seriesCount > 1 ? groupGap : 0
+    const width = (bandWidth - gap * (seriesCount - 1)) / seriesCount
     return data.map((datum, index) => ({
       index,
-      center:
-        (barScale(barXAccessor(datum)) ?? 0) +
-        seriesIndex * (width + gap) +
-        width / 2,
+      center: (barScale(barXAccessor(datum)) ?? 0) + seriesIndex * (width + gap) + width / 2,
       width,
       datum,
-    }));
-  }, [
-    data,
-    barScale,
-    barXAccessor,
-    bandWidth,
-    stacked,
-    groupGap,
-    seriesCount,
-    seriesIndex,
-  ]);
+    }))
+  }, [data, barScale, barXAccessor, bandWidth, stacked, groupGap, seriesCount, seriesIndex])
 
   if (!slots) {
-    return null;
+    return null
   }
-  const spread = (animationDuration || 1100) * 0.4;
+  const spread = (animationDuration || 1100) * 0.4
   return {
     slots,
     isHorizontal: orientation === "horizontal",
     valueScale,
     seriesIndex,
     staggerSeconds: data.length > 1 ? spread / 1000 / data.length : 0,
-  };
+  }
 }
 
 function finite(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 /** Fade rows that aren't hovered, like `Bar` does. */
 function useRowFade(seriesIndex: number) {
-  const hoveredBarIndex = useChartHoverSelector(
-    (hover) => hover.hoveredBarIndex ?? null
-  );
-  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
-  const legendDimmed =
-    legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
-  return (index: number) =>
-    legendDimmed || (hoveredBarIndex !== null && hoveredBarIndex !== index);
+  const hoveredBarIndex = useChartHoverSelector((hover) => hover.hoveredBarIndex ?? null)
+  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover()
+  const legendDimmed = legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex
+  return (index: number) => legendDimmed || (hoveredBarIndex !== null && hoveredBarIndex !== index)
 }
 
 /** A segment along the value axis at `center` on the category axis. */
-function segment(
-  isHorizontal: boolean,
-  center: number,
-  from: number,
-  to: number
-) {
+function segment(isHorizontal: boolean, center: number, from: number, to: number) {
   return isHorizontal
     ? { x1: from, x2: to, y1: center, y2: center }
-    : { x1: center, x2: center, y1: from, y2: to };
+    : { x1: center, x2: center, y1: from, y2: to }
 }
 
 /** A segment across the category axis at value position `at`. */
-function crossbar(
-  isHorizontal: boolean,
-  center: number,
-  halfWidth: number,
-  at: number
-) {
+function crossbar(isHorizontal: boolean, center: number, halfWidth: number, at: number) {
   return isHorizontal
     ? { x1: at, x2: at, y1: center - halfWidth, y2: center + halfWidth }
-    : { x1: center - halfWidth, x2: center + halfWidth, y1: at, y2: at };
+    : { x1: center - halfWidth, x2: center + halfWidth, y1: at, y2: at }
 }
 
 interface WhiskerPartProps {
-  animate: boolean;
-  center: number;
-  enterKey: string;
-  isHorizontal: boolean;
-  transition: Transition;
+  animate: boolean
+  center: number
+  enterKey: string
+  isHorizontal: boolean
+  transition: Transition
 }
 
 /** The whisker line, grown out from its middle, and its end caps. */
@@ -159,12 +124,12 @@ function WhiskerLine({
   halfCap,
   strokeDasharray,
 }: WhiskerPartProps & {
-  lowPos: number;
-  highPos: number;
-  halfCap: number;
-  strokeDasharray?: string;
+  lowPos: number
+  highPos: number
+  halfCap: number
+  strokeDasharray?: string
 }) {
-  const mid = (lowPos + highPos) / 2;
+  const mid = (lowPos + highPos) / 2
   return (
     <>
       <m.line
@@ -186,7 +151,7 @@ function WhiskerLine({
           ))
         : null}
     </>
-  );
+  )
 }
 
 /** Hollow dots for values beyond the whiskers. */
@@ -202,18 +167,18 @@ function OutlierDots({
   strokeWidth,
   fill,
 }: WhiskerPartProps & {
-  fill: string;
-  values: unknown[];
-  valueScale: (value: number) => number | undefined;
-  radius: number;
-  strokeWidth: number;
+  fill: string
+  values: unknown[]
+  valueScale: (value: number) => number | undefined
+  radius: number
+  strokeWidth: number
 }) {
   return values.map((value, i) => {
-    const v = finite(value);
+    const v = finite(value)
     if (v === undefined) {
-      return null;
+      return null
     }
-    const at = valueScale(v) ?? 0;
+    const at = valueScale(v) ?? 0
     return (
       <m.circle
         animate={{ opacity: 1 }}
@@ -226,42 +191,42 @@ function OutlierDots({
         strokeWidth={Math.min(strokeWidth, radius)}
         transition={transition}
       />
-    );
-  });
+    )
+  })
 }
 
 export interface BarWhiskerProps {
   /** Key of the low end (lower whisker, or value − error). */
-  lowKey: string;
+  lowKey: string
   /** Key of the high end (upper whisker, or value + error). */
-  highKey: string;
+  highKey: string
   /** `dataKey` of the `Bar` to line up with in grouped charts. Default: the first Bar */
-  barKey?: string;
+  barKey?: string
   /** Key holding an array of outlier values, drawn as dots. */
-  outliersKey?: string;
-  yAxisId?: string | number;
+  outliersKey?: string
+  yAxisId?: string | number
   /** Line color. Default: var(--chart-foreground) */
-  stroke?: string;
+  stroke?: string
   /** Datum key holding a per-row color; replaces `stroke` for that row. */
-  colorKey?: string;
+  colorKey?: string
   /** Line width in px. Default: 1.5 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Cap length as a fraction of the bar width; 0 hides caps. Default: 0.5 */
-  capWidth?: number;
+  capWidth?: number
   /** Dash pattern for the whisker line (not the caps), e.g. `"4 3"`. */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Outlier dot radius in px. Default: 3 */
-  outlierRadius?: number;
+  outlierRadius?: number
   /** Outlier dot fill. Default: the chart background, for hollow dots. Pass
    * `"currentColor"` for solid dots in each row's whisker color (follows
    * `colorKey`), or any color. */
-  outlierFill?: string;
+  outlierFill?: string
   /** Opacity of rows that aren't hovered. Default: 0.3 */
-  fadedOpacity?: number;
+  fadedOpacity?: number
   /** Must match the Bar's `groupGap` in grouped charts. Default: 4 */
-  groupGap?: number;
+  groupGap?: number
   /** Grow the whiskers out from the middle on enter. Default: true */
-  animate?: boolean;
+  animate?: boolean
 }
 
 /**
@@ -288,32 +253,29 @@ export function BarWhisker({
   groupGap = 4,
   animate = true,
 }: BarWhiskerProps) {
-  const { enterTransition, revealEpoch = 0 } = useChartStable();
-  const layout = useBarSlots(barKey, groupGap, yAxisId);
-  const isFaded = useRowFade(layout?.seriesIndex ?? 0);
+  const { enterTransition, revealEpoch = 0 } = useChartStable()
+  const layout = useBarSlots(barKey, groupGap, yAxisId)
+  const isFaded = useRowFade(layout?.seriesIndex ?? 0)
   if (!layout) {
-    return null;
+    return null
   }
-  const { slots, isHorizontal, valueScale, staggerSeconds } = layout;
+  const { slots, isHorizontal, valueScale, staggerSeconds } = layout
 
   return (
     <g data-bar-whisker={`${lowKey}-${highKey}`} pointerEvents="none">
       {slots.map(({ index, center, width, datum }) => {
-        const low = finite(datum[lowKey]);
-        const high = finite(datum[highKey]);
-        const outliers = outliersKey ? datum[outliersKey] : undefined;
-        const hasRange = low !== undefined && high !== undefined;
-        const hasOutliers = Array.isArray(outliers) && outliers.length > 0;
+        const low = finite(datum[lowKey])
+        const high = finite(datum[highKey])
+        const outliers = outliersKey ? datum[outliersKey] : undefined
+        const hasRange = low !== undefined && high !== undefined
+        const hasOutliers = Array.isArray(outliers) && outliers.length > 0
         if (!(hasRange || hasOutliers)) {
-          return null;
+          return null
         }
-        const rowColor = colorKey ? datum[colorKey] : undefined;
-        const color = typeof rowColor === "string" ? rowColor : stroke;
-        const transition = transitionWithDelay(
-          enterTransition,
-          index * staggerSeconds
-        );
-        const enterKey = `${index}-${revealEpoch}`;
+        const rowColor = colorKey ? datum[colorKey] : undefined
+        const color = typeof rowColor === "string" ? rowColor : stroke
+        const transition = transitionWithDelay(enterTransition, index * staggerSeconds)
+        const enterKey = `${index}-${revealEpoch}`
         return (
           <g
             color={color}
@@ -352,42 +314,40 @@ export function BarWhisker({
               />
             ) : null}
           </g>
-        );
+        )
       })}
     </g>
-  );
+  )
 }
 
-BarWhisker.displayName = "BarWhisker";
+BarWhisker.displayName = "BarWhisker"
 /** Value keys `BarChart` adds to its domain so whiskers aren't clipped. */
 BarWhisker.__barDomainKeys = (props: BarWhiskerProps) =>
-  [props.lowKey, props.highKey, props.outliersKey].filter(
-    (key): key is string => Boolean(key)
-  );
-BarWhisker.__barKey = (props: BarWhiskerProps) => props.barKey;
+  [props.lowKey, props.highKey, props.outliersKey].filter((key): key is string => Boolean(key))
+BarWhisker.__barKey = (props: BarWhiskerProps) => props.barKey
 
 export interface BarTickProps {
   /** Key of the value to mark (a median, mean or target). */
-  valueKey: string;
+  valueKey: string
   /** `dataKey` of the `Bar` to line up with in grouped charts. Default: the first Bar */
-  barKey?: string;
-  yAxisId?: string | number;
+  barKey?: string
+  yAxisId?: string | number
   /** Line color. Default: var(--chart-background), to cut across a filled bar */
-  stroke?: string;
+  stroke?: string
   /** Datum key holding a per-row color; replaces `stroke` for that row. */
-  colorKey?: string;
+  colorKey?: string
   /** Line width in px. Default: 2 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Dash pattern, e.g. `"4 3"` for a target line. */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Length as a fraction of the bar width. Default: 1 */
-  width?: number;
+  width?: number
   /** Opacity of rows that aren't hovered. Default: 0.3 */
-  fadedOpacity?: number;
+  fadedOpacity?: number
   /** Must match the Bar's `groupGap` in grouped charts. Default: 4 */
-  groupGap?: number;
+  groupGap?: number
   /** Fade in on enter. Default: true */
-  animate?: boolean;
+  animate?: boolean
 }
 
 /**
@@ -407,23 +367,23 @@ export function BarTick({
   groupGap = 4,
   animate = true,
 }: BarTickProps) {
-  const { enterTransition, revealEpoch = 0 } = useChartStable();
-  const layout = useBarSlots(barKey, groupGap, yAxisId);
-  const isFaded = useRowFade(layout?.seriesIndex ?? 0);
+  const { enterTransition, revealEpoch = 0 } = useChartStable()
+  const layout = useBarSlots(barKey, groupGap, yAxisId)
+  const isFaded = useRowFade(layout?.seriesIndex ?? 0)
   if (!layout) {
-    return null;
+    return null
   }
-  const { slots, isHorizontal, valueScale, staggerSeconds } = layout;
+  const { slots, isHorizontal, valueScale, staggerSeconds } = layout
 
   return (
     <g data-bar-tick={valueKey} pointerEvents="none">
       {slots.map(({ index, center, width, datum }) => {
-        const value = finite(datum[valueKey]);
+        const value = finite(datum[valueKey])
         if (value === undefined) {
-          return null;
+          return null
         }
-        const rowColor = colorKey ? datum[colorKey] : undefined;
-        const at = valueScale(value) ?? 0;
+        const rowColor = colorKey ? datum[colorKey] : undefined
+        const at = valueScale(value) ?? 0
         return (
           <g
             key={index}
@@ -438,26 +398,18 @@ export function BarTick({
               strokeDasharray={strokeDasharray || undefined}
               strokeLinecap="butt"
               strokeWidth={strokeWidth}
-              transition={transitionWithDelay(
-                enterTransition,
-                index * staggerSeconds
-              )}
-              {...crossbar(
-                isHorizontal,
-                center,
-                (width * widthFraction) / 2,
-                at
-              )}
+              transition={transitionWithDelay(enterTransition, index * staggerSeconds)}
+              {...crossbar(isHorizontal, center, (width * widthFraction) / 2, at)}
             />
           </g>
-        );
+        )
       })}
     </g>
-  );
+  )
 }
 
-BarTick.displayName = "BarTick";
-BarTick.__barDomainKeys = (props: BarTickProps) => [props.valueKey];
-BarTick.__barKey = (props: BarTickProps) => props.barKey;
+BarTick.displayName = "BarTick"
+BarTick.__barDomainKeys = (props: BarTickProps) => [props.valueKey]
+BarTick.__barKey = (props: BarTickProps) => props.barKey
 
-export default BarWhisker;
+export default BarWhisker

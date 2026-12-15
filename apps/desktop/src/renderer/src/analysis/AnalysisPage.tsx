@@ -71,10 +71,7 @@ function Legend() {
           key={item.label}
           className="inline-flex items-center gap-1.5 text-[10.5px] text-[var(--ink-4)]"
         >
-          <span
-            className="h-2 w-2 rounded-[2px]"
-            style={{ background: item.color }}
-          />
+          <span className="h-2 w-2 rounded-[2px]" style={{ background: item.color }} />
           {item.label}
         </span>
       ))}

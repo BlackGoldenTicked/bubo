@@ -1,39 +1,39 @@
-"use client";
+"use client"
 
-import type { Transition } from "motion/react";
-import { m } from "motion/react";
-import { Fragment, useId, useMemo } from "react";
-import { useAtomValue } from "jotai";
-import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
-import { renderBarTreatment } from "./bar-treatment";
-import { chartCssVars, useChart, useYScale } from "./chart-context";
-import { useChartLegendHover } from "./chart-legend-hover";
-import { transitionWithDelay } from "./motion-utils";
-import { computeSeriesBarWidth } from "./series-bar-layout";
-import { stackSegmentPosition } from "./y-domain-utils";
+import type { Transition } from "motion/react"
+import { m } from "motion/react"
+import { Fragment, useId, useMemo } from "react"
+import { useAtomValue } from "jotai"
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms"
+import { renderBarTreatment } from "./bar-treatment"
+import { chartCssVars, useChart, useYScale } from "./chart-context"
+import { useChartLegendHover } from "./chart-legend-hover"
+import { transitionWithDelay } from "./motion-utils"
+import { computeSeriesBarWidth } from "./series-bar-layout"
+import { stackSegmentPosition } from "./y-domain-utils"
 
 export function computeSeriesBarLayout(input: {
-  stacked: boolean;
-  composedStackOffsets: Map<number, Map<string, number>> | undefined;
-  rowIndex: number;
-  dataKey: string;
-  value: number;
-  yScale: (n: number) => number | undefined;
-  innerHeight: number;
-  xCenter: number;
-  barWidth: number;
-  seriesCount: number;
-  gap: number;
-  seriesIndex: number;
-  stackGap: number;
-  isLastSeries: boolean;
-  radius: number;
+  stacked: boolean
+  composedStackOffsets: Map<number, Map<string, number>> | undefined
+  rowIndex: number
+  dataKey: string
+  value: number
+  yScale: (n: number) => number | undefined
+  innerHeight: number
+  xCenter: number
+  barWidth: number
+  seriesCount: number
+  gap: number
+  seriesIndex: number
+  stackGap: number
+  isLastSeries: boolean
+  radius: number
 }): {
-  barLeft: number;
-  barHeight: number;
-  effectiveRadius: number;
-  valueY: number;
-  originY: number;
+  barLeft: number
+  barHeight: number
+  effectiveRadius: number
+  valueY: number
+  originY: number
 } {
   const {
     stacked,
@@ -51,65 +51,64 @@ export function computeSeriesBarLayout(input: {
     stackGap,
     isLastSeries,
     radius,
-  } = input;
+  } = input
 
   if (stacked && composedStackOffsets) {
-    const offset = composedStackOffsets.get(rowIndex)?.get(dataKey) ?? 0;
-    const zeroY = yScale(0) ?? innerHeight;
-    const startY = yScale(offset) ?? zeroY;
+    const offset = composedStackOffsets.get(rowIndex)?.get(dataKey) ?? 0
+    const zeroY = yScale(0) ?? innerHeight
+    const startY = yScale(offset) ?? zeroY
     // Segment length (|end - start| on a linear scale), measured from zero.
-    const fullHeight = Math.abs(zeroY - (yScale(value) ?? zeroY));
-    const trim = !isLastSeries && stackGap > 0 ? stackGap : 0;
-    const barHeight = Math.max(0, fullHeight - trim);
+    const fullHeight = Math.abs(zeroY - (yScale(value) ?? zeroY))
+    const trim = !isLastSeries && stackGap > 0 ? stackGap : 0
+    const barHeight = Math.max(0, fullHeight - trim)
     // `seriesIndex` / `isLastSeries` are per stack side (see
     // `stackSegmentPosition`). Positive segments shift up one gap per
     // preceding positive segment; negative segments mirror that downward.
     const valueY =
       value >= 0
         ? startY - fullHeight - seriesIndex * stackGap
-        : startY + fullHeight + seriesIndex * stackGap - barHeight;
-    const barLeft = xCenter - barWidth / 2;
-    const applyRounding = stackGap > 0 || isLastSeries;
+        : startY + fullHeight + seriesIndex * stackGap - barHeight
+    const barLeft = xCenter - barWidth / 2
+    const applyRounding = stackGap > 0 || isLastSeries
     return {
       barLeft,
       barHeight,
       effectiveRadius: applyRounding ? radius : 0,
       valueY,
       originY: value >= 0 ? zeroY : valueY,
-    };
+    }
   }
 
-  const groupWidth =
-    seriesCount * barWidth + (seriesCount > 1 ? (seriesCount - 1) * gap : 0);
-  const zeroY = yScale(0) ?? innerHeight;
-  const valueY = yScale(value) ?? zeroY;
+  const groupWidth = seriesCount * barWidth + (seriesCount > 1 ? (seriesCount - 1) * gap : 0)
+  const zeroY = yScale(0) ?? innerHeight
+  const valueY = yScale(value) ?? zeroY
   return {
     barLeft: xCenter - groupWidth / 2 + seriesIndex * (barWidth + gap),
     barHeight: Math.abs(zeroY - valueY),
     effectiveRadius: radius,
     valueY: Math.min(zeroY, valueY),
     originY: zeroY,
-  };
+  }
 }
 
 export interface SeriesBarProps {
   /** Key in data for bar height (y value) */
-  dataKey: string;
+  dataKey: string
   /**
    * Y-scale group id (Recharts `yAxisId`). Stacked bars should share one
    * axis. Default: `"left"`.
    */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /** Fill color. Default: var(--chart-line-primary) */
-  fill?: string;
+  fill?: string
   /** Tooltip dot color when fill is gradient/pattern. Default: fill */
-  stroke?: string;
+  stroke?: string
   /** Corner radius for bar top corners. Default: 0 (square tops, similar to Bar lineCap="butt") */
-  radius?: number;
+  radius?: number
   /** Animate grow from baseline. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /** Opacity for non-hovered bars when another point is hovered (matches BarChart). Default: 0.3 */
-  fadedOpacity?: number;
+  fadedOpacity?: number
 }
 
 export function SeriesBar({
@@ -121,9 +120,9 @@ export function SeriesBar({
   fadedOpacity = 0.3,
   yAxisId,
 }: SeriesBarProps) {
-  const yScale = useYScale(yAxisId);
-  const treatment = useAtomValue(chartTreatmentAtom);
-  const idPrefix = useId().replace(/:/g, "");
+  const yScale = useYScale(yAxisId)
+  const treatment = useAtomValue(chartTreatmentAtom)
+  const idPrefix = useId().replace(/:/g, "")
   const {
     data,
     xScale,
@@ -144,31 +143,31 @@ export function SeriesBar({
     composedStackOffsets,
     composedStackGap,
     tooltipData,
-  } = useChart();
+  } = useChart()
 
   const barKeys = useMemo(() => {
     if (composedBarDataKeys && composedBarDataKeys.length > 0) {
-      return composedBarDataKeys;
+      return composedBarDataKeys
     }
-    return [dataKey];
-  }, [composedBarDataKeys, dataKey]);
+    return [dataKey]
+  }, [composedBarDataKeys, dataKey])
 
   const seriesIndex = useMemo(() => {
-    const idx = barKeys.indexOf(dataKey);
-    return idx >= 0 ? idx : 0;
-  }, [barKeys, dataKey]);
+    const idx = barKeys.indexOf(dataKey)
+    return idx >= 0 ? idx : 0
+  }, [barKeys, dataKey])
 
-  const n = barKeys.length;
-  const gap = composedBarGap ?? 4;
-  const stackGap = composedStackGap ?? 0;
+  const n = barKeys.length
+  const gap = composedBarGap ?? 4
+  const stackGap = composedStackGap ?? 0
 
   const stacked =
     Boolean(composedStacked) &&
     composedStackOffsets != null &&
     composedBarDataKeys != null &&
-    composedBarDataKeys.length > 0;
+    composedBarDataKeys.length > 0
 
-  const isLastSeries = seriesIndex === n - 1;
+  const isLastSeries = seriesIndex === n - 1
 
   const barWidth = useMemo(
     () =>
@@ -182,134 +181,131 @@ export function SeriesBar({
         composedBarGap: gap,
         stacked,
       }),
-    [
-      columnWidth,
-      composedBarSize,
-      composedMaxBarSize,
-      data.length,
-      gap,
-      innerWidth,
-      n,
-      stacked,
-    ]
-  );
+    [columnWidth, composedBarSize, composedMaxBarSize, data.length, gap, innerWidth, n, stacked],
+  )
 
-  const totalAnimDuration = animationDuration || 1100;
-  const staggerSpread = totalAnimDuration * 0.4;
-  const calculatedStaggerDelay =
-    data.length > 1 ? staggerSpread / 1000 / data.length : 0;
-  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
-  const isLegendDimmed =
-    legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
-  const hoveredIndex = tooltipData?.index ?? null;
+  const totalAnimDuration = animationDuration || 1100
+  const staggerSpread = totalAnimDuration * 0.4
+  const calculatedStaggerDelay = data.length > 1 ? staggerSpread / 1000 / data.length : 0
+  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover()
+  const isLegendDimmed = legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex
+  const hoveredIndex = tooltipData?.index ?? null
 
   if (barScale) {
     console.warn(
-      "SeriesBar is for time-based ComposedChart / LineChart context. Use Bar inside BarChart for categorical x."
-    );
-    return null;
+      "SeriesBar is for time-based ComposedChart / LineChart context. Use Bar inside BarChart for categorical x.",
+    )
+    return null
   }
 
   return (
     <g className="series-bar">
       {data.map((d, i) => {
-        const value = d[dataKey];
+        const value = d[dataKey]
         if (typeof value !== "number") {
-          return null;
+          return null
         }
 
-        const xCenter = xScale(xAccessor(d)) ?? 0;
-        const stackPosition = stacked
-          ? stackSegmentPosition(d, barKeys, dataKey)
-          : undefined;
+        const xCenter = xScale(xAccessor(d)) ?? 0
+        const stackPosition = stacked ? stackSegmentPosition(d, barKeys, dataKey) : undefined
 
-        const { barLeft, valueY, barHeight, effectiveRadius, originY } =
-          computeSeriesBarLayout({
-            stacked,
-            composedStackOffsets,
-            rowIndex: i,
-            dataKey,
-            value,
-            yScale,
-            innerHeight,
-            xCenter,
-            barWidth,
-            seriesCount: n,
-            gap,
-            seriesIndex: stackPosition?.index ?? seriesIndex,
-            stackGap,
-            isLastSeries: stackPosition?.isLast ?? isLastSeries,
-            radius,
-          });
+        const { barLeft, valueY, barHeight, effectiveRadius, originY } = computeSeriesBarLayout({
+          stacked,
+          composedStackOffsets,
+          rowIndex: i,
+          dataKey,
+          value,
+          yScale,
+          innerHeight,
+          xCenter,
+          barWidth,
+          seriesCount: n,
+          gap,
+          seriesIndex: stackPosition?.index ?? seriesIndex,
+          stackGap,
+          isLastSeries: stackPosition?.isLast ?? isLastSeries,
+          radius,
+        })
 
-        const categoryLabel = String(xAccessor(d).getTime());
-        const isFaded =
-          (hoveredIndex !== null && hoveredIndex !== i) || isLegendDimmed;
+        const categoryLabel = String(xAccessor(d).getTime())
+        const isFaded = (hoveredIndex !== null && hoveredIndex !== i) || isLegendDimmed
 
-        const id = `series-bar-style-${idPrefix}-${i}`;
-        const paint = treatment === "solid" ? fill : `url(#${id})`;
-        const definition = treatment === "solid" ? null : renderBarTreatment({
-          treatment, id, seriesIndex, color: fill.startsWith("url(") ? (stroke ?? chartCssVars.linePrimary) : fill,
-          geometry: { x: barLeft, y: valueY, width: barWidth, height: barHeight, dense: valueY < originY ? "top" : "bottom" },
-        });
+        const id = `series-bar-style-${idPrefix}-${i}`
+        const paint = treatment === "solid" ? fill : `url(#${id})`
+        const definition =
+          treatment === "solid"
+            ? null
+            : renderBarTreatment({
+                treatment,
+                id,
+                seriesIndex,
+                color: fill.startsWith("url(") ? (stroke ?? chartCssVars.linePrimary) : fill,
+                geometry: {
+                  x: barLeft,
+                  y: valueY,
+                  width: barWidth,
+                  height: barHeight,
+                  dense: valueY < originY ? "top" : "bottom",
+                },
+              })
         return (
           <Fragment key={`${dataKey}-${categoryLabel}`}>
             {definition}
             {animate && !isLoaded ? (
-            <SeriesBarRect
-              barHeight={barHeight}
-              barWidth={barWidth}
-              baselineY={originY}
-              calculatedStaggerDelay={calculatedStaggerDelay}
-              enterTransition={enterTransition}
-              fadedOpacity={fadedOpacity}
-              fill={paint}
-              index={i}
-              isFaded={isFaded}
-              key={`${dataKey}-${categoryLabel}-${revealEpoch}`}
-              radius={effectiveRadius}
-              revealEpoch={revealEpoch}
-              x={barLeft}
-              y={valueY}
-            />
+              <SeriesBarRect
+                barHeight={barHeight}
+                barWidth={barWidth}
+                baselineY={originY}
+                calculatedStaggerDelay={calculatedStaggerDelay}
+                enterTransition={enterTransition}
+                fadedOpacity={fadedOpacity}
+                fill={paint}
+                index={i}
+                isFaded={isFaded}
+                key={`${dataKey}-${categoryLabel}-${revealEpoch}`}
+                radius={effectiveRadius}
+                revealEpoch={revealEpoch}
+                x={barLeft}
+                y={valueY}
+              />
             ) : (
-          <m.rect
-            animate={{ opacity: isFaded ? fadedOpacity : 1 }}
-            fill={paint}
-            height={barHeight}
-            initial={false}
-            key={`${dataKey}-${categoryLabel}`}
-            rx={effectiveRadius}
-            ry={effectiveRadius}
-            transition={{ opacity: { duration: 0.12 } }}
-            width={barWidth}
-            x={barLeft}
-            y={valueY}
-          />
+              <m.rect
+                animate={{ opacity: isFaded ? fadedOpacity : 1 }}
+                fill={paint}
+                height={barHeight}
+                initial={false}
+                key={`${dataKey}-${categoryLabel}`}
+                rx={effectiveRadius}
+                ry={effectiveRadius}
+                transition={{ opacity: { duration: 0.12 } }}
+                width={barWidth}
+                x={barLeft}
+                y={valueY}
+              />
             )}
           </Fragment>
-        );
+        )
       })}
     </g>
-  );
+  )
 }
 
-SeriesBar.displayName = "SeriesBar";
+SeriesBar.displayName = "SeriesBar"
 
 interface SeriesBarRectProps {
-  x: number;
-  y: number;
-  barWidth: number;
-  barHeight: number;
-  fill: string;
-  radius: number;
-  index: number;
-  baselineY: number;
-  calculatedStaggerDelay: number;
-  enterTransition?: Transition;
-  revealEpoch: number;
-  isFaded: boolean;
-  fadedOpacity: number;
+  x: number
+  y: number
+  barWidth: number
+  barHeight: number
+  fill: string
+  radius: number
+  index: number
+  baselineY: number
+  calculatedStaggerDelay: number
+  enterTransition?: Transition
+  revealEpoch: number
+  isFaded: boolean
+  fadedOpacity: number
 }
 
 function SeriesBarRect({
@@ -327,10 +323,7 @@ function SeriesBarRect({
   isFaded,
   fadedOpacity,
 }: SeriesBarRectProps) {
-  const enterAnim = transitionWithDelay(
-    enterTransition,
-    index * calculatedStaggerDelay
-  );
+  const enterAnim = transitionWithDelay(enterTransition, index * calculatedStaggerDelay)
 
   return (
     <m.rect
@@ -348,7 +341,7 @@ function SeriesBarRect({
       width={barWidth}
       x={x}
     />
-  );
+  )
 }
 
-export default SeriesBar;
+export default SeriesBar

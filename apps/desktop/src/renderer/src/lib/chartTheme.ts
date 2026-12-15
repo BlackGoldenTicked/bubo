@@ -100,7 +100,9 @@ export const CHART_SERIES_VARS = [
 ] as const
 
 export function chartSeriesColor(index: number): string {
-  return CHART_SERIES_VARS[((index % CHART_SERIES_VARS.length) + CHART_SERIES_VARS.length) % CHART_SERIES_VARS.length]!
+  return CHART_SERIES_VARS[
+    ((index % CHART_SERIES_VARS.length) + CHART_SERIES_VARS.length) % CHART_SERIES_VARS.length
+  ]!
 }
 
 export interface ResolvedChartTheme {

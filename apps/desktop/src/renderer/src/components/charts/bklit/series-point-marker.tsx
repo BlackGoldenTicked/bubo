@@ -1,49 +1,49 @@
-"use client";
+"use client"
 
-import { MotionGlobalConfig } from "motion/react";
-import { memo, useLayoutEffect, useRef } from "react";
-import { DEFAULT_ANIMATION_EASING } from "./animation";
+import { MotionGlobalConfig } from "motion/react"
+import { memo, useLayoutEffect, useRef } from "react"
+import { DEFAULT_ANIMATION_EASING } from "./animation"
 
 export interface SeriesPointMarkerStyle {
-  shape?: "circle" | "tick";
+  shape?: "circle" | "tick"
   /** Fill color for the inner circle */
-  fill?: string;
+  fill?: string
   /** Outer ring stroke color. Default: same as `fill` */
-  stroke?: string;
+  stroke?: string
   /** Outer ring stroke width in px. Default: 2. Set to 0 to disable. */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Gap between the inner fill and outer ring in px. Default: 2 */
-  ringGap?: number;
+  ringGap?: number
   /** Optional outer outline beyond the ring. Default: 0 */
-  outlineWidth?: number;
+  outlineWidth?: number
   /** Outer outline color. Default: same as `stroke` */
-  outlineColor?: string;
+  outlineColor?: string
   /** Point radius in px. Default: 5 */
-  radius?: number;
+  radius?: number
   /** Dim non-active points while hovering. Default: true */
-  fadeOnHover?: boolean;
+  fadeOnHover?: boolean
   /** Opacity for non-hovered points when `fadeOnHover` is true. Default: 0.5 */
-  inactiveOpacity?: number;
+  inactiveOpacity?: number
   /**
    * Blur in px for non-hovered points when `fadeOnHover` is true.
    * Applied once on the dimmed layer (not per dot) for performance. Default: 2
    */
-  inactiveBlur?: number;
+  inactiveBlur?: number
   /** Initial blur in px during enter animation. Default: 2 */
-  enterBlur?: number;
+  enterBlur?: number
   /** Enlarge the active point while hovering. Default: true */
-  showActiveHighlight?: boolean;
+  showActiveHighlight?: boolean
 }
 
 interface MarkerCirclesProps {
-  shape?: SeriesPointMarkerStyle["shape"];
-  fill?: string;
-  stroke?: string;
-  strokeWidth: number;
-  ringGap: number;
-  outlineWidth: number;
-  outlineColor?: string;
-  radius: number;
+  shape?: SeriesPointMarkerStyle["shape"]
+  fill?: string
+  stroke?: string
+  strokeWidth: number
+  ringGap: number
+  outlineWidth: number
+  outlineColor?: string
+  radius: number
 }
 
 function MarkerCircles({
@@ -56,13 +56,23 @@ function MarkerCircles({
   outlineColor,
   radius,
 }: MarkerCirclesProps) {
-  const resolvedStroke = stroke ?? fill ?? "currentColor";
+  const resolvedStroke = stroke ?? fill ?? "currentColor"
   if (shape === "tick") {
-    return <line x1={0} x2={0} y1={-radius} y2={radius} stroke={resolvedStroke} strokeWidth={Math.max(1, strokeWidth)} strokeLinecap="round" />;
+    return (
+      <line
+        x1={0}
+        x2={0}
+        y1={-radius}
+        y2={radius}
+        stroke={resolvedStroke}
+        strokeWidth={Math.max(1, strokeWidth)}
+        strokeLinecap="round"
+      />
+    )
   }
-  const resolvedOutlineColor = outlineColor ?? resolvedStroke;
-  const ringOuter = strokeWidth > 0 ? radius + ringGap + strokeWidth : radius;
-  const outlineRadius = outlineWidth > 0 ? ringOuter + outlineWidth / 2 : 0;
+  const resolvedOutlineColor = outlineColor ?? resolvedStroke
+  const ringOuter = strokeWidth > 0 ? radius + ringGap + strokeWidth : radius
+  const outlineRadius = outlineWidth > 0 ? ringOuter + outlineWidth / 2 : 0
 
   return (
     <>
@@ -88,13 +98,13 @@ function MarkerCircles({
         />
       ) : null}
     </>
-  );
+  )
 }
 
 export interface StaticSeriesPointMarkerProps extends SeriesPointMarkerStyle {
-  cx: number;
-  cy: number;
-  scale?: number;
+  cx: number
+  cy: number
+  scale?: number
 }
 
 export const StaticSeriesPointMarker = memo(function StaticSeriesPointMarker({
@@ -114,12 +124,12 @@ export const StaticSeriesPointMarker = memo(function StaticSeriesPointMarker({
   // translated group, halving DOM nodes for large scatter plots. Scaling a
   // lone circle about its centre is the same as scaling its radius.
   if (shape !== "tick" && strokeWidth <= 0 && outlineWidth <= 0) {
-    return <circle cx={cx} cy={cy} fill={fill} r={radius * scale} />;
+    return <circle cx={cx} cy={cy} fill={fill} r={radius * scale} />
   }
   return (
     <g transform={`translate(${cx}, ${cy}) scale(${scale})`}>
       <MarkerCircles
-          shape={shape}
+        shape={shape}
         fill={fill}
         outlineColor={outlineColor}
         outlineWidth={outlineWidth}
@@ -129,21 +139,21 @@ export const StaticSeriesPointMarker = memo(function StaticSeriesPointMarker({
         strokeWidth={strokeWidth}
       />
     </g>
-  );
-});
+  )
+})
 
 export interface SeriesPointMarkerProps extends SeriesPointMarkerStyle {
-  dataKey: string;
-  index: number;
-  cx: number;
-  cy: number;
-  revealDelay: number;
-  revealEpoch: number;
-  enterDuration: number;
+  dataKey: string
+  index: number
+  cx: number
+  cy: number
+  revealDelay: number
+  revealEpoch: number
+  enterDuration: number
 }
 
 /** Marker style once the enter fade has finished (what Motion left inline). */
-const MARKER_ENTERED_STYLE = { opacity: 1, filter: "blur(0px)" } as const;
+const MARKER_ENTERED_STYLE = { opacity: 1, filter: "blur(0px)" } as const
 
 /**
  * Enter marker — used only while the chart reveal is running.
@@ -176,44 +186,37 @@ export function SeriesPointMarker({
   outlineColor,
   radius = 5,
 }: SeriesPointMarkerProps) {
-  const enterRef = useRef<SVGGElement>(null);
-  const timingRef = useRef({ enterBlur, revealDelay, enterDuration });
-  timingRef.current = { enterBlur, revealDelay, enterDuration };
+  const enterRef = useRef<SVGGElement>(null)
+  const timingRef = useRef({ enterBlur, revealDelay, enterDuration })
+  timingRef.current = { enterBlur, revealDelay, enterDuration }
 
   // Replays per reveal epoch only; the timing is read when it starts.
   useLayoutEffect(() => {
-    const element = enterRef.current;
+    const element = enterRef.current
     if (
       !element ||
       typeof element.animate !== "function" ||
       MotionGlobalConfig.skipAnimations ||
       MotionGlobalConfig.instantAnimations
     ) {
-      return;
+      return
     }
-    const timing = timingRef.current;
+    const timing = timingRef.current
     const animation = element.animate(
-      [
-        { opacity: 0, filter: `blur(${timing.enterBlur}px)` },
-        MARKER_ENTERED_STYLE,
-      ],
+      [{ opacity: 0, filter: `blur(${timing.enterBlur}px)` }, MARKER_ENTERED_STYLE],
       {
         delay: timing.revealDelay * 1000,
         duration: timing.enterDuration * 1000,
         easing: DEFAULT_ANIMATION_EASING,
         fill: "backwards",
-      }
-    );
-    return () => animation.cancel();
-  }, [revealEpoch]);
+      },
+    )
+    return () => animation.cancel()
+  }, [revealEpoch])
 
   return (
     <g transform={`translate(${cx}, ${cy})`}>
-      <g
-        key={`${dataKey}-${index}-${revealEpoch}`}
-        ref={enterRef}
-        style={MARKER_ENTERED_STYLE}
-      >
+      <g key={`${dataKey}-${index}-${revealEpoch}`} ref={enterRef} style={MARKER_ENTERED_STYLE}>
         <MarkerCircles
           shape={shape}
           fill={fill}
@@ -226,26 +229,22 @@ export function SeriesPointMarker({
         />
       </g>
     </g>
-  );
+  )
 }
 
 export function getSeriesMarkerVisualExtent(
   style: Pick<
     SeriesPointMarkerStyle,
-    | "radius"
-    | "strokeWidth"
-    | "ringGap"
-    | "outlineWidth"
-    | "showActiveHighlight"
-  >
+    "radius" | "strokeWidth" | "ringGap" | "outlineWidth" | "showActiveHighlight"
+  >,
 ): number {
-  const radius = style.radius ?? 5;
-  const strokeWidth = style.strokeWidth ?? 2;
-  const ringGap = style.ringGap ?? 2;
-  const outlineWidth = style.outlineWidth ?? 0;
-  const showActiveHighlight = style.showActiveHighlight ?? true;
-  const ring = strokeWidth > 0 ? ringGap + strokeWidth : 0;
-  const outline = outlineWidth > 0 ? outlineWidth : 0;
-  const highlightPad = showActiveHighlight ? radius * 0.35 : 0;
-  return radius + ring + outline + highlightPad + 2;
+  const radius = style.radius ?? 5
+  const strokeWidth = style.strokeWidth ?? 2
+  const ringGap = style.ringGap ?? 2
+  const outlineWidth = style.outlineWidth ?? 0
+  const showActiveHighlight = style.showActiveHighlight ?? true
+  const ring = strokeWidth > 0 ? ringGap + strokeWidth : 0
+  const outline = outlineWidth > 0 ? outlineWidth : 0
+  const highlightPad = showActiveHighlight ? radius * 0.35 : 0
+  return radius + ring + outline + highlightPad + 2
 }

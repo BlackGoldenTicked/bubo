@@ -1,68 +1,63 @@
-"use client";
+"use client"
 
-import { type CurveFactory, curveNatural } from "d3-shape";
-import { m } from "motion/react";
-import { type ReactNode, useId } from "react";
-import {
-  chartCssVars,
-  useChartStable,
-  useSettledYScale,
-  useYScale,
-} from "./chart-context";
-import { useAnimatedSeriesPath } from "./use-animated-series-path";
+import { type CurveFactory, curveNatural } from "d3-shape"
+import { m } from "motion/react"
+import { type ReactNode, useId } from "react"
+import { chartCssVars, useChartStable, useSettledYScale, useYScale } from "./chart-context"
+import { useAnimatedSeriesPath } from "./use-animated-series-path"
 
 /** Fade-in after the series reveal — matches `Background`. */
-const BACKDROP_ENTER_FADE_MS = 420;
+const BACKDROP_ENTER_FADE_MS = 420
 
 /** A colour stop on the backdrop's radial gradient (`offset` 0–1, centre → rim). */
 export interface LineBackdropStop {
-  offset: number;
-  color: string;
+  offset: number
+  color: string
   /** Stop opacity (0–1). Default: 1 */
-  opacity?: number;
+  opacity?: number
 }
 
 export interface LineBackdropProps {
   /** Series to follow — match the `dataKey` of the `Line` it sits behind. */
-  dataKey: string;
+  dataKey: string
   /** Y-scale group id. Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /**
    * Which region to fill: between the line and the top of the plot
    * (`"above"`) or between the line and the bottom (`"below"`).
    * Default: `"above"`
    */
-  side?: "above" | "below";
+  side?: "above" | "below"
   /** Curve — keep it the same as the `Line`. Default: `curveNatural` */
-  curve?: CurveFactory;
+  curve?: CurveFactory
   /** Follow the line's data / y-domain tweens. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /**
    * Radial gradient stops, centre → rim. Default: `--chart-line-primary` at
    * 35% opacity fading to transparent.
    */
-  stops?: LineBackdropStop[];
+  stops?: LineBackdropStop[]
   /** Gradient centre as fractions of the plot. Default: `{ x: 0.5, y: 1 }` */
-  center?: { x: number; y: number };
+  center?: { x: number; y: number }
   /** Gradient radii as fractions of plot width / height. Default: `{ x: 0.75, y: 1 }` */
-  radius?: { x: number; y: number };
+  radius?: { x: number; y: number }
   /** Overall opacity of the backdrop. Default: 1 */
-  opacity?: number;
+  opacity?: number
   /**
    * Custom fill in plot coordinates (e.g. an `<image>` or your own gradient
    * `<rect>`). Replaces the radial gradient; still clipped to the region.
    */
-  children?: ReactNode;
+  children?: ReactNode
 }
 
 const DEFAULT_STOPS: LineBackdropStop[] = [
   { offset: 0, color: chartCssVars.linePrimary, opacity: 0.35 },
   { offset: 1, color: chartCssVars.linePrimary, opacity: 0 },
-];
-const DEFAULT_CENTER = { x: 0.5, y: 1 };
-const DEFAULT_RADIUS = { x: 0.75, y: 1 };
+]
+const DEFAULT_CENTER = { x: 0.5, y: 1 }
+const DEFAULT_RADIUS = { x: 0.75, y: 1 }
 
-const PATH_START_X_RE = /^M\s*(-?[\d.]+(?:e[-+]?\d+)?)/i;
+const PATH_START_X_RE = /^M\s*(-?[\d.]+(?:e[-+]?\d+)?)/i
 
 /**
  * Close the series path into the region between the line and a horizontal
@@ -70,11 +65,11 @@ const PATH_START_X_RE = /^M\s*(-?[\d.]+(?:e[-+]?\d+)?)/i;
  * then back to the start.
  */
 function seriesRegionPath(pathD: string, edgeY: number): string | null {
-  const match = PATH_START_X_RE.exec(pathD);
+  const match = PATH_START_X_RE.exec(pathD)
   if (!match) {
-    return null;
+    return null
   }
-  return `${pathD}V${edgeY}H${match[1]}Z`;
+  return `${pathD}V${edgeY}H${match[1]}Z`
 }
 
 /**
@@ -106,9 +101,9 @@ export function LineBackdrop({
     yDomainTweenDuration,
     isLoaded,
     enterTransition,
-  } = useChartStable();
-  const yScale = useYScale(yAxisId);
-  const settledYScale = useSettledYScale(yAxisId);
+  } = useChartStable()
+  const yScale = useYScale(yAxisId)
+  const settledYScale = useSettledYScale(yAxisId)
   const { pathD } = useAnimatedSeriesPath({
     chartPhase,
     curve,
@@ -121,31 +116,29 @@ export function LineBackdrop({
     xAccessor,
     xScale,
     yScale,
-  });
+  })
 
-  const reactId = useId();
-  const clipId = `line-backdrop-clip-${dataKey}-${reactId}`;
-  const gradientId = `line-backdrop-gradient-${dataKey}-${reactId}`;
+  const reactId = useId()
+  const clipId = `line-backdrop-clip-${dataKey}-${reactId}`
+  const gradientId = `line-backdrop-gradient-${dataKey}-${reactId}`
 
   const showContent =
-    chartPhase === "revealing" ||
-    chartPhase === "ready" ||
-    chartPhase === "exitingReady";
-  const regionD = seriesRegionPath(pathD, side === "above" ? 0 : innerHeight);
+    chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady"
+  const regionD = seriesRegionPath(pathD, side === "above" ? 0 : innerHeight)
   if (!(showContent && regionD) || innerWidth <= 0 || innerHeight <= 0) {
-    return null;
+    return null
   }
 
-  const cx = innerWidth * center.x;
-  const cy = innerHeight * center.y;
-  const rx = Math.max(1, innerWidth * radius.x);
-  const ry = Math.max(1, innerHeight * radius.y);
+  const cx = innerWidth * center.x
+  const cy = innerHeight * center.y
+  const rx = Math.max(1, innerWidth * radius.x)
+  const ry = Math.max(1, innerHeight * radius.y)
 
   // Hold back until the line has revealed, then fade in (like `Background`).
   const enterFade =
     enterTransition && typeof enterTransition === "object"
       ? enterTransition
-      : { duration: BACKDROP_ENTER_FADE_MS / 1000, ease: "easeOut" as const };
+      : { duration: BACKDROP_ENTER_FADE_MS / 1000, ease: "easeOut" as const }
 
   return (
     <m.g
@@ -181,18 +174,12 @@ export function LineBackdrop({
         )}
       </defs>
       <g clipPath={`url(#${clipId})`}>
-        {children ?? (
-          <rect
-            fill={`url(#${gradientId})`}
-            height={innerHeight}
-            width={innerWidth}
-          />
-        )}
+        {children ?? <rect fill={`url(#${gradientId})`} height={innerHeight} width={innerWidth} />}
       </g>
     </m.g>
-  );
+  )
 }
 
-LineBackdrop.displayName = "LineBackdrop";
+LineBackdrop.displayName = "LineBackdrop"
 
-export default LineBackdrop;
+export default LineBackdrop

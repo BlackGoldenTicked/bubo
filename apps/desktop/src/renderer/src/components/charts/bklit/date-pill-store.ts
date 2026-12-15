@@ -1,6 +1,6 @@
-"use client";
+"use client"
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react"
 
 /**
  * Whether a `ChartTooltip` date pill is mounted in a chart. `XAxis` reads it
@@ -9,59 +9,59 @@ import { useCallback, useSyncExternalStore } from "react";
  */
 interface DatePillStore {
   /** Mounted tooltips with an enabled date pill. */
-  count: number;
-  listeners: Set<() => void>;
+  count: number
+  listeners: Set<() => void>
 }
 
 // Keyed by chart container: `ChartTooltip` and `XAxis` are siblings with no
 // shared provider, but both portal into the same container element.
-const stores = new WeakMap<HTMLElement, DatePillStore>();
+const stores = new WeakMap<HTMLElement, DatePillStore>()
 
 function getStore(container: HTMLElement): DatePillStore {
-  let store = stores.get(container);
+  let store = stores.get(container)
   if (!store) {
-    store = { count: 0, listeners: new Set() };
-    stores.set(container, store);
+    store = { count: 0, listeners: new Set() }
+    stores.set(container, store)
   }
-  return store;
+  return store
 }
 
 /** Marks a date pill as present until the returned cleanup runs. */
 export function registerDatePill(container: HTMLElement): () => void {
-  const store = getStore(container);
-  store.count += 1;
+  const store = getStore(container)
+  store.count += 1
   for (const listener of store.listeners) {
-    listener();
+    listener()
   }
   return () => {
-    store.count -= 1;
+    store.count -= 1
     for (const listener of store.listeners) {
-      listener();
+      listener()
     }
-  };
+  }
 }
 
-const noopUnsubscribe = () => undefined;
-const serverSnapshot = () => false;
+const noopUnsubscribe = () => undefined
+const serverSnapshot = () => false
 
 /** `true` while any `ChartTooltip` in `container` shows a date pill. */
 export function useDatePillPresent(container: HTMLElement | null): boolean {
   const subscribe = useCallback(
     (listener: () => void) => {
       if (!container) {
-        return noopUnsubscribe;
+        return noopUnsubscribe
       }
-      const store = getStore(container);
-      store.listeners.add(listener);
+      const store = getStore(container)
+      store.listeners.add(listener)
       return () => {
-        store.listeners.delete(listener);
-      };
+        store.listeners.delete(listener)
+      }
     },
-    [container]
-  );
+    [container],
+  )
   const getSnapshot = useCallback(
     () => (container ? getStore(container).count > 0 : false),
-    [container]
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, serverSnapshot);
+    [container],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, serverSnapshot)
 }

@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import { memo, useEffect, useId, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { useHeatmap } from "./heatmap-context";
+import { memo, useEffect, useId, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { useHeatmap } from "./heatmap-context"
 import {
   buildHeatmapSeparatorGradientStops,
   getHeatmapSeparatorLineY,
@@ -11,10 +11,10 @@ import {
   type HeatmapSeparatorGradient,
   type HeatmapSeparatorStrokeStyle,
   resolveHeatmapSeparatorStrokeDasharray,
-} from "./heatmap-utils";
+} from "./heatmap-utils"
 
 /** Marker for reliably identifying {@link HeatmapSeparator} in chart child trees. */
-export const HEATMAP_SEPARATOR_MARKER = "__isHeatmapSeparator" as const;
+export const HEATMAP_SEPARATOR_MARKER = "__isHeatmapSeparator" as const
 
 export interface HeatmapSeparatorProps {
   /**
@@ -22,56 +22,56 @@ export interface HeatmapSeparatorProps {
    * Used when `groupBy="every"`. When omitted, uses `columnSeparators` from
    * {@link HeatmapChart} or a sibling {@link HeatmapSeparator} parsed for layout.
    */
-  every?: number;
+  every?: number
   /**
    * Group columns by fixed interval (`every`) or calendar quarter (`quarter`).
    * Default: `"every"`.
    */
-  groupBy?: "every" | "quarter";
+  groupBy?: "every" | "quarter"
   /** Additional class name for each separator group. */
-  className?: string;
+  className?: string
   /**
    * Extra horizontal gap between column groups in pixels (shifts cells apart).
    * Parsed from this component by {@link HeatmapChart} for layout. Default: 0
    */
-  spacing?: number;
+  spacing?: number
   /** Half-width of the line band in pixels (line is centered). Default: 0 */
-  paddingX?: number;
+  paddingX?: number
   /** Inset from the bottom of the plot in pixels. Default: 0 */
-  paddingY?: number;
+  paddingY?: number
   /**
    * Distance from the chart container top to the line start, in pixels.
    * Use to align with {@link HeatmapXAxis} labels (e.g. `14`). The line always
    * extends to the plot bottom. Default: plot top (`margin.top`).
    */
-  startOffset?: number;
+  startOffset?: number
   /**
    * Distance below the separator line top to place quarter labels.
    * `0` aligns labels with the line top. Default: 0.
    */
-  labelOffset?: number;
+  labelOffset?: number
   /** Draw Q1–Q4 labels at the start of each quarter group. Default: false */
-  showLabels?: boolean;
+  showLabels?: boolean
   /** Format quarter group labels. Default: `Q{n}` */
-  labelFormat?: (quarter: number, startDate: Date) => string;
+  labelFormat?: (quarter: number, startDate: Date) => string
   /** Additional class name for quarter labels */
-  labelClassName?: string;
+  labelClassName?: string
   /** Solid or dashed separator line. Default: `"solid"` */
-  strokeStyle?: HeatmapSeparatorStrokeStyle;
+  strokeStyle?: HeatmapSeparatorStrokeStyle
   /** Dash pattern when `strokeStyle="dashed"`. Default: `"4,4"` */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Line stroke color when `gradient` is omitted. Default: `var(--border)` */
-  stroke?: string;
+  stroke?: string
   /**
    * Vertical stroke gradient aligned to each line's span.
    * Use matching `from`/`via`/`to` colors with fading opacities to soften the
    * top and bottom (e.g. `{ fromOpacity: 0, viaOpacity: 1, toOpacity: 0 }`).
    */
-  gradient?: HeatmapSeparatorGradient;
+  gradient?: HeatmapSeparatorGradient
   /** Line stroke width in pixels. Default: 1 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Multiplier applied to solid strokes or gradient stop opacities. Default: 1 */
-  strokeOpacity?: number;
+  strokeOpacity?: number
 }
 
 export const HeatmapSeparator = memo(function HeatmapSeparator({
@@ -90,42 +90,41 @@ export const HeatmapSeparator = memo(function HeatmapSeparator({
   strokeWidth = 1,
   strokeOpacity = 1,
 }: HeatmapSeparatorProps) {
-  const { gap, innerHeight, margin, separatorLayout, xScale, containerRef } =
-    useHeatmap();
+  const { gap, innerHeight, margin, separatorLayout, xScale, containerRef } = useHeatmap()
 
-  const [mounted, setMounted] = useState(false);
-  const reactId = useId().replace(/:/g, "");
-  const gradientId = `heatmap-separator-gradient-${reactId}`;
+  const [mounted, setMounted] = useState(false)
+  const reactId = useId().replace(/:/g, "")
+  const gradientId = `heatmap-separator-gradient-${reactId}`
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    setMounted(true)
+  }, [])
 
   const separators = useMemo(() => {
     if (!separatorLayout) {
-      return [];
+      return []
     }
 
     return separatorLayout.atColumns.map((columnIndex) => ({
       columnIndex,
       x: getHeatmapSeparatorX(columnIndex, gap, separatorLayout, xScale),
-    }));
-  }, [gap, separatorLayout, xScale]);
+    }))
+  }, [gap, separatorLayout, xScale])
 
   const labels = useMemo(() => {
     if (!(showLabels && separatorLayout?.groups.length)) {
-      return [];
+      return []
     }
 
     return separatorLayout.groups.map((group) => ({
       key: `${group.year}-Q${group.quarter}-${group.startColumnIndex}`,
       label: labelFormat(group.quarter, group.startDate),
       x: margin.left + xScale(group.startColumnIndex),
-    }));
-  }, [labelFormat, margin.left, separatorLayout, showLabels, xScale]);
+    }))
+  }, [labelFormat, margin.left, separatorLayout, showLabels, xScale])
 
   if (!separatorLayout) {
-    return null;
+    return null
   }
 
   const { y1: lineY1, y2: lineY2 } = getHeatmapSeparatorLineY({
@@ -133,20 +132,20 @@ export const HeatmapSeparator = memo(function HeatmapSeparator({
     marginTop: margin.top,
     startOffset,
     paddingY,
-  });
+  })
 
-  const separatorTop = startOffset ?? margin.top;
-  const labelTop = separatorTop + labelOffset;
-  const resolvedStroke = gradient ? `url(#${gradientId})` : stroke;
+  const separatorTop = startOffset ?? margin.top
+  const labelTop = separatorTop + labelOffset
+  const resolvedStroke = gradient ? `url(#${gradientId})` : stroke
   const resolvedStrokeDasharray = resolveHeatmapSeparatorStrokeDasharray(
     strokeStyle,
-    strokeDasharray
-  );
+    strokeDasharray,
+  )
   const gradientStops = gradient
     ? buildHeatmapSeparatorGradientStops(gradient, strokeOpacity)
-    : null;
+    : null
 
-  const container = containerRef.current;
+  const container = containerRef.current
   const labelPortal =
     mounted && container && labels.length > 0
       ? createPortal(
@@ -162,22 +161,17 @@ export const HeatmapSeparator = memo(function HeatmapSeparator({
                 justifyContent: "flex-start",
               }}
             >
-              <span
-                className={cn(
-                  "whitespace-nowrap text-chart-label text-xs",
-                  labelClassName
-                )}
-              >
+              <span className={cn("whitespace-nowrap text-chart-label text-xs", labelClassName)}>
                 {tick.label}
               </span>
             </div>
           )),
-          container
+          container,
         )
-      : null;
+      : null
 
   if (separators.length === 0) {
-    return labelPortal;
+    return labelPortal
   }
 
   return (
@@ -234,13 +228,11 @@ export const HeatmapSeparator = memo(function HeatmapSeparator({
       </g>
       {labelPortal}
     </>
-  );
-});
+  )
+})
 
-(HeatmapSeparator as unknown as Record<string, boolean>)[
-  HEATMAP_SEPARATOR_MARKER
-] = true;
+;(HeatmapSeparator as unknown as Record<string, boolean>)[HEATMAP_SEPARATOR_MARKER] = true
 
-HeatmapSeparator.displayName = "HeatmapSeparator";
+HeatmapSeparator.displayName = "HeatmapSeparator"
 
-export default HeatmapSeparator;
+export default HeatmapSeparator

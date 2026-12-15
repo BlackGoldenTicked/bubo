@@ -1,20 +1,20 @@
-"use client";
+"use client"
 
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { intFmt } from "../chart-formatters";
-import { useLegendItem } from "./legend-context";
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { intFmt } from "../chart-formatters"
+import { useLegendItem } from "./legend-context"
 
 export interface LegendValueProps {
   /** Value class name. Default: "text-sm tabular-nums" */
-  className?: string;
+  className?: string
   /** Show percentage alongside value. Default: false */
-  showPercentage?: boolean;
+  showPercentage?: boolean
   /** Percentage class name. Default: "text-xs tabular-nums" */
-  percentageClassName?: string;
+  percentageClassName?: string
   /** Format function for the value. Default: toLocaleString() */
-  formatValue?: (value: number) => string;
+  formatValue?: (value: number) => string
   /** Format function for percentage. Default: (p) => `${p.toFixed(0)}%` */
-  formatPercentage?: (percentage: number) => string;
+  formatPercentage?: (percentage: number) => string
 }
 
 export function LegendValue({
@@ -24,23 +24,16 @@ export function LegendValue({
   formatValue = intFmt,
   formatPercentage = (p) => `${p.toFixed(0)}%`,
 }: LegendValueProps) {
-  const { item, percentage } = useLegendItem();
+  const { item, percentage } = useLegendItem()
 
   return (
-    <span
-      className={cn(
-        "flex items-center gap-2 text-legend-muted-foreground",
-        className
-      )}
-    >
+    <span className={cn("flex items-center gap-2 text-legend-muted-foreground", className)}>
       <span>{formatValue(item.value)}</span>
       {showPercentage && item.maxValue && (
-        <span className={percentageClassName}>
-          {formatPercentage(percentage)}
-        </span>
+        <span className={percentageClassName}>{formatPercentage(percentage)}</span>
       )}
     </span>
-  );
+  )
 }
 
-LegendValue.displayName = "LegendValue";
+LegendValue.displayName = "LegendValue"

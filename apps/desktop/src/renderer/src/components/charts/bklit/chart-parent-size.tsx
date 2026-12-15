@@ -1,4 +1,4 @@
-"use client";
+"use client"
 
 import {
   type CSSProperties,
@@ -8,18 +8,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-} from "react";
+} from "react"
 
 /** `useLayoutEffect` in the browser, `useEffect` on the server (no SSR warning). */
-export const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
+export const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 export interface ElementSize {
-  width: number;
-  height: number;
+  width: number
+  height: number
 }
 
-const ZERO_SIZE: ElementSize = { width: 0, height: 0 };
+const ZERO_SIZE: ElementSize = { width: 0, height: 0 }
 
 /**
  * Layout size of `element`, unaffected by CSS transforms. Fractional like
@@ -27,13 +26,13 @@ const ZERO_SIZE: ElementSize = { width: 0, height: 0 };
  * matches and doesn't trigger a second render.
  */
 function readElementSize(element: HTMLElement): ElementSize {
-  const style = getComputedStyle(element);
-  const width = Number.parseFloat(style.width);
-  const height = Number.parseFloat(style.height);
+  const style = getComputedStyle(element)
+  const width = Number.parseFloat(style.width)
+  const height = Number.parseFloat(style.height)
   return {
     width: Number.isFinite(width) ? width : element.clientWidth,
     height: Number.isFinite(height) ? height : element.clientHeight,
-  };
+  }
 }
 
 export interface ElementSizeOptions {
@@ -48,11 +47,10 @@ export interface ElementSizeOptions {
    *   change applies at once, later ones once `debounceTime` passes without
    *   another.
    */
-  timing?: "layout" | "observer";
+  timing?: "layout" | "observer"
 }
 
-const sameSize = (a: ElementSize, b: ElementSize) =>
-  a.width === b.width && a.height === b.height;
+const sameSize = (a: ElementSize, b: ElementSize) => a.width === b.width && a.height === b.height
 
 /**
  * visx `debounce(fn, wait, { leading: true })`: fires on the first call, then
@@ -60,30 +58,30 @@ const sameSize = (a: ElementSize, b: ElementSize) =>
  * there were calls after the leading one).
  */
 function leadingDebounce<A>(fn: (arg: A) => void, wait: number) {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let pending: { arg: A } | null = null;
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  let pending: { arg: A } | null = null
   const debounced = (arg: A) => {
     if (timeout === undefined) {
-      fn(arg);
-      pending = null;
+      fn(arg)
+      pending = null
     } else {
-      pending = { arg };
+      pending = { arg }
     }
-    clearTimeout(timeout);
+    clearTimeout(timeout)
     timeout = setTimeout(() => {
-      timeout = undefined;
+      timeout = undefined
       if (pending !== null) {
-        fn(pending.arg);
-        pending = null;
+        fn(pending.arg)
+        pending = null
       }
-    }, wait);
-  };
+    }, wait)
+  }
   debounced.cancel = () => {
-    clearTimeout(timeout);
-    timeout = undefined;
-    pending = null;
-  };
-  return debounced;
+    clearTimeout(timeout)
+    timeout = undefined
+    pending = null
+  }
+  return debounced
 }
 
 /**
@@ -97,92 +95,88 @@ function leadingDebounce<A>(fn: (arg: A) => void, wait: number) {
 export function useElementSize<T extends HTMLElement>(
   ref: RefObject<T | null>,
   debounceTime = 0,
-  { timing = "layout" }: ElementSizeOptions = {}
+  { timing = "layout" }: ElementSizeOptions = {},
 ): ElementSize {
-  const [size, setSize] = useState<ElementSize>(ZERO_SIZE);
+  const [size, setSize] = useState<ElementSize>(ZERO_SIZE)
 
   // visx useParentSize: passive effect, rAF-deferred observer callbacks.
   useEffect(() => {
-    const element = ref.current;
-    if (
-      timing !== "observer" ||
-      !element ||
-      typeof ResizeObserver === "undefined"
-    ) {
-      return;
+    const element = ref.current
+    if (timing !== "observer" || !element || typeof ResizeObserver === "undefined") {
+      return
     }
     const resize = leadingDebounce<ElementSize>((next) => {
-      setSize((prev) => (sameSize(prev, next) ? prev : next));
-    }, debounceTime);
-    let frame = 0;
+      setSize((prev) => (sameSize(prev, next) ? prev : next))
+    }, debounceTime)
+    let frame = 0
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const { width, height } = entry.contentRect;
-        frame = requestAnimationFrame(() => resize({ width, height }));
+        const { width, height } = entry.contentRect
+        frame = requestAnimationFrame(() => resize({ width, height }))
       }
-    });
-    observer.observe(element);
+    })
+    observer.observe(element)
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      resize.cancel();
-    };
-  }, [ref, debounceTime, timing]);
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      resize.cancel()
+    }
+  }, [ref, debounceTime, timing])
 
   useIsomorphicLayoutEffect(() => {
-    const element = ref.current;
+    const element = ref.current
     if (timing !== "layout" || !element) {
-      return;
+      return
     }
     const apply = () => {
-      const next = readElementSize(element);
-      setSize((prev) => (sameSize(prev, next) ? prev : next));
-    };
-    apply();
+      const next = readElementSize(element)
+      setSize((prev) => (sameSize(prev, next) ? prev : next))
+    }
+    apply()
 
     if (typeof ResizeObserver === "undefined") {
-      return;
+      return
     }
-    let timeout: ReturnType<typeof setTimeout> | null = null;
-    let trailing = false;
+    let timeout: ReturnType<typeof setTimeout> | null = null
+    let trailing = false
     const observer = new ResizeObserver(() => {
       if (debounceTime <= 0) {
-        apply();
-        return;
+        apply()
+        return
       }
       if (timeout !== null) {
-        trailing = true;
-        return;
+        trailing = true
+        return
       }
-      apply();
+      apply()
       const flush = () => {
         if (trailing) {
-          trailing = false;
-          apply();
-          timeout = setTimeout(flush, debounceTime);
-          return;
+          trailing = false
+          apply()
+          timeout = setTimeout(flush, debounceTime)
+          return
         }
-        timeout = null;
-      };
-      timeout = setTimeout(flush, debounceTime);
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      if (timeout !== null) {
-        clearTimeout(timeout);
+        timeout = null
       }
-    };
-  }, [ref, debounceTime, timing]);
+      timeout = setTimeout(flush, debounceTime)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      if (timeout !== null) {
+        clearTimeout(timeout)
+      }
+    }
+  }, [ref, debounceTime, timing])
 
-  return size;
+  return size
 }
 
 export interface ChartParentSizeProps {
-  children: (size: { width: number; height: number }) => ReactNode;
-  className?: string;
-  debounceTime?: number;
-  style?: CSSProperties;
+  children: (size: { width: number; height: number }) => ReactNode
+  className?: string
+  debounceTime?: number
+  style?: CSSProperties
 }
 
 /**
@@ -190,14 +184,9 @@ export interface ChartParentSizeProps {
  * layer, so tooltips, markers, and strokes at the chart edge aren't clipped.
  * Measures before first paint (see {@link useElementSize}).
  */
-export function ParentSize({
-  children,
-  className,
-  debounceTime,
-  style,
-}: ChartParentSizeProps) {
-  const parentRef = useRef<HTMLDivElement>(null);
-  const { width, height } = useElementSize(parentRef, debounceTime ?? 300);
+export function ParentSize({ children, className, debounceTime, style }: ChartParentSizeProps) {
+  const parentRef = useRef<HTMLDivElement>(null)
+  const { width, height } = useElementSize(parentRef, debounceTime ?? 300)
   return (
     <div
       className={className}
@@ -207,5 +196,5 @@ export function ParentSize({
         {children({ width, height })}
       </div>
     </div>
-  );
+  )
 }

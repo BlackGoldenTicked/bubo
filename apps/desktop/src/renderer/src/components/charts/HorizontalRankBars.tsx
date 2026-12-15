@@ -77,9 +77,7 @@ export function HorizontalRankBars({ items, height = 164, signed = false, format
                 {String(point.fullLabel ?? "")}
               </div>
               {Boolean(point.sublabel) && (
-                <div className="text-[10px] text-[var(--ink-4)]">
-                  {String(point.sublabel)}
-                </div>
+                <div className="text-[10px] text-[var(--ink-4)]">{String(point.sublabel)}</div>
               )}
               <div className="mt-0.5 font-['IBM_Plex_Mono'] text-[12px] font-semibold text-[var(--ink)]">
                 {formatValue(Number(point.value ?? 0))}

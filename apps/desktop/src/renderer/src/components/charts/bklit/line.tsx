@@ -1,26 +1,13 @@
-"use client";
+"use client"
 
-import { useAtomValue } from "jotai";
-import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
-import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
-import { type CurveFactory, curveNatural } from "d3-shape";
+import { useAtomValue } from "jotai"
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms"
+import { LineSeriesTerminalMarker } from "./line-series-terminal-marker"
+import { type CurveFactory, curveNatural } from "d3-shape"
 
-import {
-  memo,
-  type RefObject,
-  useCallback,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  chartCssVars,
-  useChartStable,
-  useSettledYScale,
-  useYScale,
-} from "./chart-context";
-import type { ChartPhase, LoadingStyle } from "./chart-phase";
+import { memo, type RefObject, useCallback, useId, useMemo, useRef, useState } from "react"
+import { chartCssVars, useChartStable, useSettledYScale, useYScale } from "./chart-context"
+import type { ChartPhase, LoadingStyle } from "./chart-phase"
 import {
   type FadeEdges,
   fadeGradientStops,
@@ -30,39 +17,36 @@ import {
   resolveStrokeGradientStops,
   type StrokeGradient,
   viewportFadeGradientAttrs,
-} from "./fade-edges";
+} from "./fade-edges"
 import {
   type LineLoadingPulseMode,
   LineLoadingPulseStroke,
   resolveLineLoadingPulseMode,
-} from "./line-loading-pulse";
-import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
-import { LinePath } from "./line-path";
-import { LineLoadingSweep } from "./loading-sweep";
-import {
-  resolveDashTailBounds,
-  usePathStrokeMetrics,
-} from "./path-stroke-utils";
-import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
-import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
-import { SeriesMarkers } from "./series-markers";
-import type { SeriesPointMarkerStyle } from "./series-point-marker";
-import { useAnimatedSeriesPath } from "./use-animated-series-path";
+} from "./line-loading-pulse"
+import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing"
+import { LinePath } from "./line-path"
+import { LineLoadingSweep } from "./loading-sweep"
+import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils"
+import { SeriesDashTailOverlay } from "./series-dash-tail-overlay"
+import { SeriesHighlightLayer } from "./series-highlight-layer"
+import { SeriesHoverDim } from "./series-hover-dim"
+import { SeriesMarkers } from "./series-markers"
+import type { SeriesPointMarkerStyle } from "./series-point-marker"
+import { useAnimatedSeriesPath } from "./use-animated-series-path"
 
 /** Soft outer glow drawn as a blurred copy of the stroke behind the line. */
 export interface LineGlow {
   /** Gaussian blur radius (SVG `stdDeviation`) in px. Default: 6 */
-  blur?: number;
+  blur?: number
   /** Glow opacity (0–1). Default: 0.7 */
-  opacity?: number;
+  opacity?: number
   /** Glow stroke width in px. Default: 2× `strokeWidth` */
-  strokeWidth?: number;
+  strokeWidth?: number
 }
 
-const DEFAULT_GLOW_BLUR = 6;
-const DEFAULT_GLOW_OPACITY = 0.7;
-const DEFAULT_HIGHLIGHT_DIM_OPACITY = 0.3;
+const DEFAULT_GLOW_BLUR = 6
+const DEFAULT_GLOW_OPACITY = 0.7
+const DEFAULT_HIGHLIGHT_DIM_OPACITY = 0.3
 
 /** Styling for the hover highlight segment (`showHighlight`). */
 export interface LineHighlight {
@@ -70,105 +54,105 @@ export interface LineHighlight {
    * Segment colour. Default: the line's paint — `strokeGradient` (without the
    * edge fade) or `stroke`.
    */
-  stroke?: string;
+  stroke?: string
   /** Segment colour ramp across the plot, left → right. Overrides `stroke`. */
-  strokeGradient?: StrokeGradient;
+  strokeGradient?: StrokeGradient
   /** Segment stroke width in px. Default: the line's `strokeWidth` */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Data points either side of the hovered point the segment covers. Default: 1 */
-  span?: number;
+  span?: number
   /**
    * Soft ends: fade the segment in / out over this percentage (0–50) of its
    * width at each side. `0` = hard edges. Default: 0
    */
-  fadeLength?: number;
+  fadeLength?: number
   /** Glow behind the segment (same options as `glow`). Default: false */
-  glow?: boolean | LineGlow;
+  glow?: boolean | LineGlow
   /** Opacity the rest of the line dims to while hovering. Default: 0.3 */
-  dimOpacity?: number;
+  dimOpacity?: number
 }
 
 export interface LineProps {
   /** Key in data to use for y values */
-  dataKey: string;
+  dataKey: string
   /** Y-scale group id (Recharts `yAxisId`). Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /** Stroke color. Default: var(--chart-line-primary) */
-  stroke?: string;
+  stroke?: string
   /** Stroke width. Default: 2.5 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Curve function. Default: curveNatural */
-  curve?: CurveFactory;
+  curve?: CurveFactory
   /** Whether to animate the line. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /**
    * Fade the line stroke toward transparent at the chart edges.
    * - `true` fades both edges, `false` disables the fade entirely.
    * - `"left"` / `"right"` fades only that side.
    * Default: true
    */
-  fadeEdges?: FadeEdges;
+  fadeEdges?: FadeEdges
   /**
    * Horizontal stroke colour gradient across the plot, left → right. Plain
    * colours are spaced evenly; `{ offset, color }` stops (offset 0–1) place
    * them explicitly. Composes with `fadeEdges`. Overrides `stroke` for the
    * line paint (`stroke` still colours markers and the tooltip dot).
    */
-  strokeGradient?: StrokeGradient;
+  strokeGradient?: StrokeGradient
   /**
    * Soft outer glow — a blurred copy of the stroke behind the line. `true`
    * uses the defaults; pass `{ blur, opacity, strokeWidth }` to tune it.
    * Default: false
    */
-  glow?: boolean | LineGlow;
+  glow?: boolean | LineGlow
   /** Whether to show highlight segment on hover. Default: true */
-  showHighlight?: boolean;
+  showHighlight?: boolean
   /**
    * Hover highlight styling: colour / gradient override, soft ends
    * (`fadeLength`), `glow`, `span`, `strokeWidth` and the `dimOpacity` of the
    * rest of the line.
    */
-  highlight?: LineHighlight;
+  highlight?: LineHighlight
   /** Render scatter-style circle markers at each data point. Default: false */
-  showMarkers?: boolean;
+  showMarkers?: boolean
   /** Marker styling (same options as Scatter). */
-  markers?: SeriesPointMarkerStyle;
+  markers?: SeriesPointMarkerStyle
   /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
-  dashFromIndex?: number;
+  dashFromIndex?: number
   /** Dash pattern for the tail segment when `dashFromIndex` is set. Default: "6,4" */
-  dashArray?: string;
+  dashArray?: string
   /**
    * Dash pattern for the whole line, e.g. `"5 5"` (Recharts
    * `strokeDasharray`). For a dashed tail only, use `dashFromIndex`.
    */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /**
    * Join the line across rows whose value is missing (`null`, `undefined`,
    * `NaN`). `false` leaves a gap there instead. Default: true
    */
-  connectNulls?: boolean;
+  connectNulls?: boolean
   /**
    * Show the loading pulse overlay. Default: follows chart loading phase.
    * Set `false` to disable even during loading.
    */
-  loading?: boolean;
+  loading?: boolean
   /** Stroke color for the loading pulse overlay. Default: var(--foreground) */
-  loadingStroke?: string;
+  loadingStroke?: string
   /** Loading pulse stroke opacity. Default: 0.5 */
-  loadingStrokeOpacity?: number;
+  loadingStrokeOpacity?: number
   /** Override pulse animation mode (loop / exit / enter). */
-  loadingPulseMode?: LineLoadingPulseMode;
+  loadingPulseMode?: LineLoadingPulseMode
   /** Called when a loop-mode pulse cycle completes. */
-  onLoadingPulseCycleComplete?: () => void;
+  onLoadingPulseCycleComplete?: () => void
   /**
    * Loading animation while the chart is in loading status: the default
    * traveling `"pulse"`, or a diagonal `"sweep"` shimmer across the skeleton
    * line. Default: `"pulse"`.
    */
-  loadingStyle?: LoadingStyle;
+  loadingStyle?: LoadingStyle
 }
 
 function LineSeriesStroke({
@@ -182,16 +166,16 @@ function LineSeriesStroke({
   drawAnimatedPath,
   visibleStroke,
 }: {
-  animatedPathD: string;
-  filter?: string;
-  pathRef?: RefObject<SVGPathElement | null>;
-  strokeDasharray?: string;
+  animatedPathD: string
+  filter?: string
+  pathRef?: RefObject<SVGPathElement | null>
+  strokeDasharray?: string
   /** `d` of the resting line (unused while `drawAnimatedPath`). */
-  staticPathD: string;
-  strokeOpacity?: number;
-  strokeWidth: number;
-  drawAnimatedPath: boolean;
-  visibleStroke: string;
+  staticPathD: string
+  strokeOpacity?: number
+  strokeWidth: number
+  drawAnimatedPath: boolean
+  visibleStroke: string
 }) {
   if (drawAnimatedPath) {
     return (
@@ -206,7 +190,7 @@ function LineSeriesStroke({
         strokeOpacity={strokeOpacity}
         strokeWidth={strokeWidth}
       />
-    );
+    )
   }
 
   return (
@@ -220,7 +204,7 @@ function LineSeriesStroke({
       strokeOpacity={strokeOpacity}
       strokeWidth={strokeWidth}
     />
-  );
+  )
 }
 
 // Memoised: a series re-render (data update, every morph frame) passes the
@@ -238,21 +222,20 @@ const LineLoadingOverlays = memo(function LineLoadingOverlays({
   showLoadingPulse,
   strokeWidth,
 }: {
-  curve: CurveFactory;
-  handleLoadingPulseComplete: () => void;
-  innerWidth: number;
-  loadingStroke: string;
-  loadingStrokeOpacity: number;
-  loadingStyle: LoadingStyle;
-  pathD: string | null;
-  pulseEpoch: number;
-  pulseMode: LineLoadingPulseMode | null;
-  showLoadingPulse: boolean;
-  strokeWidth: number;
+  curve: CurveFactory
+  handleLoadingPulseComplete: () => void
+  innerWidth: number
+  loadingStroke: string
+  loadingStrokeOpacity: number
+  loadingStyle: LoadingStyle
+  pathD: string | null
+  pulseEpoch: number
+  pulseMode: LineLoadingPulseMode | null
+  showLoadingPulse: boolean
+  strokeWidth: number
 }) {
-  const sweepLoading =
-    showLoadingPulse && innerWidth > 0 && loadingStyle === "sweep";
-  const pulseLoading = showLoadingPulse && innerWidth > 0 && !sweepLoading;
+  const sweepLoading = showLoadingPulse && innerWidth > 0 && loadingStyle === "sweep"
+  const pulseLoading = showLoadingPulse && innerWidth > 0 && !sweepLoading
 
   return (
     <>
@@ -280,22 +263,19 @@ const LineLoadingOverlays = memo(function LineLoadingOverlays({
         />
       ) : null}
     </>
-  );
-});
+  )
+})
 
-function resolveLineGlow(
-  glow: boolean | LineGlow,
-  strokeWidth: number
-): Required<LineGlow> | null {
+function resolveLineGlow(glow: boolean | LineGlow, strokeWidth: number): Required<LineGlow> | null {
   if (!glow) {
-    return null;
+    return null
   }
-  const options = glow === true ? {} : glow;
+  const options = glow === true ? {} : glow
   return {
     blur: options.blur ?? DEFAULT_GLOW_BLUR,
     opacity: options.opacity ?? DEFAULT_GLOW_OPACITY,
     strokeWidth: options.strokeWidth ?? strokeWidth * 2,
-  };
+  }
 }
 
 function GradientStops({ stops }: { stops: PaintGradientStop[] }) {
@@ -305,7 +285,7 @@ function GradientStops({ stops }: { stops: PaintGradientStop[] }) {
       offset={stop.offset}
       style={{ stopColor: stop.color, stopOpacity: stop.opacity }}
     />
-  ));
+  ))
 }
 
 /**
@@ -322,35 +302,32 @@ function useLineHighlightPaint({
   stroke,
   strokeWidth,
 }: {
-  colorStops: ReturnType<typeof resolveStrokeGradientStops>;
-  enabled: boolean;
-  glowFilterId: string;
-  gradientId: string;
-  highlight: LineHighlight | undefined;
-  stroke: string;
-  strokeWidth: number;
+  colorStops: ReturnType<typeof resolveStrokeGradientStops>
+  enabled: boolean
+  glowFilterId: string
+  gradientId: string
+  highlight: LineHighlight | undefined
+  stroke: string
+  strokeWidth: number
 }) {
-  const gradient = highlight?.strokeGradient;
-  const color = highlight?.stroke;
+  const gradient = highlight?.strokeGradient
+  const color = highlight?.stroke
   const stops = useMemo(() => {
-    const ownStops = gradient ? resolveStrokeGradientStops(gradient) : null;
+    const ownStops = gradient ? resolveStrokeGradientStops(gradient) : null
     if (ownStops) {
       return horizontalPaintStops({
         color: color ?? stroke,
         colorStops: ownStops,
         fadeStops: null,
-      });
+      })
     }
     if (color || !colorStops) {
-      return null;
+      return null
     }
-    return horizontalPaintStops({ color: stroke, colorStops, fadeStops: null });
-  }, [colorStops, color, gradient, stroke]);
-  const width = highlight?.strokeWidth ?? strokeWidth;
-  const glow = resolveLineGlow(
-    enabled ? (highlight?.glow ?? false) : false,
-    width
-  );
+    return horizontalPaintStops({ color: stroke, colorStops, fadeStops: null })
+  }, [colorStops, color, gradient, stroke])
+  const width = highlight?.strokeWidth ?? strokeWidth
+  const glow = resolveLineGlow(enabled ? (highlight?.glow ?? false) : false, width)
   return {
     stops,
     stroke: stops ? `url(#${gradientId})` : (color ?? stroke),
@@ -366,7 +343,7 @@ function useLineHighlightPaint({
         }
       : undefined,
     dimOpacity: highlight?.dimOpacity ?? DEFAULT_HIGHLIGHT_DIM_OPACITY,
-  };
+  }
 }
 
 function GlowFilter({
@@ -375,14 +352,14 @@ function GlowFilter({
   innerHeight,
   innerWidth,
 }: {
-  blur: number;
-  id: string;
-  innerHeight: number;
-  innerWidth: number;
+  blur: number
+  id: string
+  innerHeight: number
+  innerWidth: number
 }) {
   // Filter region in user space: a near-flat line has a thin bounding box, so
   // the default objectBoundingBox region would crop the blur vertically.
-  const pad = blur * 3;
+  const pad = blur * 3
   return (
     <filter
       colorInterpolationFilters="sRGB"
@@ -395,7 +372,7 @@ function GlowFilter({
     >
       <feGaussianBlur stdDeviation={blur} />
     </filter>
-  );
+  )
 }
 
 // Memoised for the same reason as `LineLoadingOverlays`.
@@ -410,34 +387,28 @@ const LineStrokeDefs = memo(function LineStrokeDefs({
   innerWidth,
   paintStops,
 }: {
-  glowBlur: number;
-  glowFilterId: string | null;
-  gradientId: string;
-  highlightGlow: { id: string; blur: number } | null;
-  highlightGradientId: string;
-  highlightStops: PaintGradientStop[] | null;
-  innerHeight: number;
-  innerWidth: number;
-  paintStops: PaintGradientStop[] | null;
+  glowBlur: number
+  glowFilterId: string | null
+  gradientId: string
+  highlightGlow: { id: string; blur: number } | null
+  highlightGradientId: string
+  highlightStops: PaintGradientStop[] | null
+  innerHeight: number
+  innerWidth: number
+  paintStops: PaintGradientStop[] | null
 }) {
   if (!(paintStops || highlightStops || glowFilterId || highlightGlow)) {
-    return null;
+    return null
   }
   return (
     <defs>
       {paintStops ? (
-        <linearGradient
-          id={gradientId}
-          {...viewportFadeGradientAttrs(innerWidth)}
-        >
+        <linearGradient id={gradientId} {...viewportFadeGradientAttrs(innerWidth)}>
           <GradientStops stops={paintStops} />
         </linearGradient>
       ) : null}
       {highlightStops ? (
-        <linearGradient
-          id={highlightGradientId}
-          {...viewportFadeGradientAttrs(innerWidth)}
-        >
+        <linearGradient id={highlightGradientId} {...viewportFadeGradientAttrs(innerWidth)}>
           <GradientStops stops={highlightStops} />
         </linearGradient>
       ) : null}
@@ -458,22 +429,19 @@ const LineStrokeDefs = memo(function LineStrokeDefs({
         />
       ) : null}
     </defs>
-  );
-});
+  )
+})
 
 /** Loading pulse mode for the line, or `null` when no pulse shows. */
 function resolveLinePulseMode(
   chartPhase: ChartPhase,
   loading: boolean | undefined,
-  loadingPulseMode: LineLoadingPulseMode | undefined
+  loadingPulseMode: LineLoadingPulseMode | undefined,
 ): LineLoadingPulseMode | null {
   if (loading === false) {
-    return null;
+    return null
   }
-  return (
-    loadingPulseMode ??
-    (loading === true ? "loop" : resolveLineLoadingPulseMode(chartPhase))
-  );
+  return loadingPulseMode ?? (loading === true ? "loop" : resolveLineLoadingPulseMode(chartPhase))
 }
 
 export function Line({
@@ -518,10 +486,10 @@ export function Line({
     chartPhase,
     notifyLoadingPulseComplete,
     yDomainTweenDuration,
-  } = useChartStable();
-  const yScale = useYScale(yAxisId);
-  const settledYScale = useSettledYScale(yAxisId);
-  const useDataTransitionPath = animate && chartPhase === "ready";
+  } = useChartStable()
+  const yScale = useYScale(yAxisId)
+  const settledYScale = useSettledYScale(yAxisId)
+  const useDataTransitionPath = animate && chartPhase === "ready"
   const { pathD: animatedPathD } = useAnimatedSeriesPath({
     chartPhase,
     connectNulls,
@@ -535,81 +503,83 @@ export function Line({
     xAccessor,
     xScale,
     yScale,
-  });
+  })
 
-  const treatment = useAtomValue(chartTreatmentAtom);
-  const ticks = treatment === "ticks";
-  const comet = treatment === "comet";
-  const pulseMode = resolveLinePulseMode(chartPhase, loading, loadingPulseMode);
-  const showLoadingPulse = pulseMode != null;
-  const [pulseEpoch, setPulseEpoch] = useState(0);
-  const effectiveShowHighlight = showHighlight && !showLoadingPulse;
+  const treatment = useAtomValue(chartTreatmentAtom)
+  const ticks = treatment === "ticks"
+  const comet = treatment === "comet"
+  const pulseMode = resolveLinePulseMode(chartPhase, loading, loadingPulseMode)
+  const showLoadingPulse = pulseMode != null
+  const [pulseEpoch, setPulseEpoch] = useState(0)
+  const effectiveShowHighlight = showHighlight && !showLoadingPulse
 
   const handleLoadingPulseComplete = useCallback(() => {
-    onLoadingPulseCycleComplete?.();
+    onLoadingPulseCycleComplete?.()
     if (pulseMode === "loop") {
       window.setTimeout(() => {
-        setPulseEpoch((epoch) => epoch + 1);
-      }, LINE_LOADING_LOOP_PAUSE_MS);
-      return;
+        setPulseEpoch((epoch) => epoch + 1)
+      }, LINE_LOADING_LOOP_PAUSE_MS)
+      return
     }
-    notifyLoadingPulseComplete?.();
-  }, [notifyLoadingPulseComplete, onLoadingPulseCycleComplete, pulseMode]);
+    notifyLoadingPulseComplete?.()
+  }, [notifyLoadingPulseComplete, onLoadingPulseCycleComplete, pulseMode])
 
   const seriesIndex = useMemo(() => {
-    const index = lines.findIndex((line) => line.dataKey === dataKey);
-    return index >= 0 ? index : 0;
-  }, [lines, dataKey]);
+    const index = lines.findIndex((line) => line.dataKey === dataKey)
+    return index >= 0 ? index : 0
+  }, [lines, dataKey])
 
-  const pathRef = useRef<SVGPathElement>(null);
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  const pathRef = useRef<SVGPathElement>(null)
+  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length)
   const { pathLength, pathD } = usePathStrokeMetrics(
     pathRef,
-    [
-      renderData,
-      innerWidth,
-      dashFromIndex,
-      animate,
-      useDataTransitionPath ? animatedPathD : null,
-    ],
+    [renderData, innerWidth, dashFromIndex, animate, useDataTransitionPath ? animatedPathD : null],
     // Only the dash tail and loading pulse read the metrics; outside the
     // resting "ready" phase keep measuring so a pulse starts on a fresh path.
-    hasDashTail || showLoadingPulse || chartPhase !== "ready"
-  );
+    hasDashTail || showLoadingPulse || chartPhase !== "ready",
+  )
 
-  const reactId = useId();
-  const gradientId = `line-gradient-${dataKey}-${reactId}`;
-  const highlightGradientId = `${gradientId}-highlight`;
-  const glowFilterId = `line-glow-${dataKey}-${reactId}`;
+  const reactId = useId()
+  const gradientId = `line-gradient-${dataKey}-${reactId}`
+  const highlightGradientId = `${gradientId}-highlight`
+  const glowFilterId = `line-glow-${dataKey}-${reactId}`
 
   // While the data-transition tween runs, `animatedPathD` (per frame) is drawn
   // on a plain `<path>`; at rest the same hook `pathD` (built from the same
   // scales, curve and y accessor as a `linePathD` call) is the static `d`, so
   // the path is generated once rather than twice per render.
-  const drawAnimatedPath = useDataTransitionPath && Boolean(animatedPathD);
+  const drawAnimatedPath = useDataTransitionPath && Boolean(animatedPathD)
 
   const colorStops = useMemo(
-    () => resolveStrokeGradientStops(strokeGradient ?? (comet ? [
-      { offset: 0, color: `color-mix(in oklab, ${stroke} 40%, transparent)` },
-      { offset: 0.6, color: `color-mix(in oklab, ${stroke} 65%, transparent)` },
-      { offset: 1, color: stroke },
-    ] : undefined)),
-    [strokeGradient, comet, stroke]
-  );
-  const renderedDash = strokeDasharray ?? (treatment === "patterned" && !hasDashTail
-    ? ["7 3", "2 4", "12 3 2 3"][seriesIndex % 3]
-    : undefined);
+    () =>
+      resolveStrokeGradientStops(
+        strokeGradient ??
+          (comet
+            ? [
+                { offset: 0, color: `color-mix(in oklab, ${stroke} 40%, transparent)` },
+                { offset: 0.6, color: `color-mix(in oklab, ${stroke} 65%, transparent)` },
+                { offset: 1, color: stroke },
+              ]
+            : undefined),
+      ),
+    [strokeGradient, comet, stroke],
+  )
+  const renderedDash =
+    strokeDasharray ??
+    (treatment === "patterned" && !hasDashTail
+      ? ["7 3", "2 4", "12 3 2 3"][seriesIndex % 3]
+      : undefined)
   const paintStops = useMemo(() => {
-    const sides = resolveFadeSides(fadeEdges);
+    const sides = resolveFadeSides(fadeEdges)
     if (!(sides.any || colorStops)) {
-      return null;
+      return null
     }
     return horizontalPaintStops({
       color: stroke,
       colorStops,
       fadeStops: sides.any ? fadeGradientStops(sides) : null,
-    });
-  }, [colorStops, fadeEdges, stroke]);
+    })
+  }, [colorStops, fadeEdges, stroke])
   const highlightPaint = useLineHighlightPaint({
     colorStops,
     enabled: effectiveShowHighlight,
@@ -618,16 +588,14 @@ export function Line({
     highlight,
     stroke,
     strokeWidth,
-  });
-  const lineStroke = paintStops ? `url(#${gradientId})` : stroke;
-  const glowOptions = resolveLineGlow(glow, strokeWidth);
+  })
+  const lineStroke = paintStops ? `url(#${gradientId})` : stroke
+  const glowOptions = resolveLineGlow(glow, strokeWidth)
   const showSeriesStroke =
-    chartPhase === "revealing" ||
-    chartPhase === "ready" ||
-    chartPhase === "exitingReady";
-  let visibleStroke = "transparent";
+    chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady"
+  let visibleStroke = "transparent"
   if (showSeriesStroke && !hasDashTail) {
-    visibleStroke = lineStroke;
+    visibleStroke = lineStroke
   }
 
   return (
@@ -689,11 +657,11 @@ export function Line({
         ) : null}
       </SeriesHoverDim>
 
-      {(showMarkers || ticks) ? (
+      {showMarkers || ticks ? (
         <SeriesMarkers
           animate={animate}
           dataKey={dataKey}
-          {...(ticks ? { shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const : {})}
+          {...(ticks ? ({ shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const) : {})}
           {...markers}
           fill={markers?.fill ?? stroke}
           stroke={markers?.stroke ?? markers?.fill ?? stroke}
@@ -711,7 +679,9 @@ export function Line({
         strokeWidth={highlightPaint.strokeWidth}
       />
 
-      {comet && showSeriesStroke && <LineSeriesTerminalMarker dataKey={dataKey} yAxisId={yAxisId} stroke={stroke} radius={3} />}
+      {comet && showSeriesStroke && (
+        <LineSeriesTerminalMarker dataKey={dataKey} yAxisId={yAxisId} stroke={stroke} radius={3} />
+      )}
 
       <LineLoadingOverlays
         curve={curve}
@@ -727,9 +697,9 @@ export function Line({
         strokeWidth={strokeWidth}
       />
     </>
-  );
+  )
 }
 
-Line.displayName = "Line";
+Line.displayName = "Line"
 
-export default Line;
+export default Line

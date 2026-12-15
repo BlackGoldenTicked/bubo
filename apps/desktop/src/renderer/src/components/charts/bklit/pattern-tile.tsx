@@ -1,22 +1,22 @@
-"use client";
+"use client"
 
-import type { ReactNode } from "react";
+import type { ReactNode } from "react"
 
 export interface PatternTileProps {
   /** Unique id — reference it as `fill="url(#id)"`. */
-  id: string;
+  id: string
   /** Tile artwork. Paint with `currentColor` so `color` drives it. */
-  children: ReactNode;
+  children: ReactNode
   /** Native tile size of the artwork's viewBox (square). Default: 48 */
-  size?: number;
+  size?: number
   /** Multiplier on the rendered tile size. Default: 1 */
-  scale?: number;
+  scale?: number
   /** Colour applied as `currentColor`. Default: `var(--chart-1)` */
-  color?: string;
+  color?: string
   /** Opacity of the artwork (not the background). Default: 1 */
-  opacity?: number;
+  opacity?: number
   /** Optional solid fill painted under the artwork. */
-  background?: string;
+  background?: string
 }
 
 /**
@@ -32,7 +32,7 @@ export function PatternTile({
   opacity = 1,
   background,
 }: PatternTileProps) {
-  const tile = size * scale;
+  const tile = size * scale
   return (
     <defs>
       <pattern
@@ -42,15 +42,13 @@ export function PatternTile({
         viewBox={`0 0 ${size} ${size}`}
         width={tile}
       >
-        {background ? (
-          <rect fill={background} height={size} width={size} />
-        ) : null}
+        {background ? <rect fill={background} height={size} width={size} /> : null}
         <g opacity={opacity} style={{ color }}>
           {children}
         </g>
       </pattern>
     </defs>
-  );
+  )
 }
 
-PatternTile.displayName = "PatternTile";
+PatternTile.displayName = "PatternTile"

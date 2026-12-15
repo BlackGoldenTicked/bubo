@@ -1,22 +1,18 @@
-"use client";
+"use client"
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  type ChartPhase,
-  type ChartStatus,
-  resolveRestingChartPhase,
-} from "./chart-phase";
+import { useCallback, useEffect, useState } from "react"
+import { type ChartPhase, type ChartStatus, resolveRestingChartPhase } from "./chart-phase"
 
 export interface UseChartPhaseOrchestratorOptions {
-  chartStatus: ChartStatus;
-  targetData: Record<string, unknown>[];
-  skeletonData: Record<string, unknown>[];
-  animationDuration: number;
-  yDomainTweenDuration: number;
+  chartStatus: ChartStatus
+  targetData: Record<string, unknown>[]
+  skeletonData: Record<string, unknown>[]
+  animationDuration: number
+  yDomainTweenDuration: number
   /** Signature of motion URL state — replays clip reveal in Studio. */
-  revealSignature?: string;
+  revealSignature?: string
   /** Skip mount/signature enter reveal (static docs previews). */
-  skipEnterReveal?: boolean;
+  skipEnterReveal?: boolean
 }
 
 /**
@@ -27,12 +23,12 @@ export interface UseChartPhaseOrchestratorOptions {
 function resolveInitialChartPhase(
   chartStatus: ChartStatus,
   skipEnterReveal: boolean,
-  animationDuration: number
+  animationDuration: number,
 ): ChartPhase {
   if (chartStatus === "ready" && !skipEnterReveal && animationDuration > 0) {
-    return "revealing";
+    return "revealing"
   }
-  return resolveRestingChartPhase(chartStatus);
+  return resolveRestingChartPhase(chartStatus)
 }
 
 /** Series data plotted for a phase: skeleton while loading / exiting. */
@@ -40,30 +36,30 @@ function resolvePlotData<T>(
   chartPhase: ChartPhase,
   chartStatus: ChartStatus,
   skeletonData: T,
-  targetData: T
+  targetData: T,
 ): T {
   if (chartPhase === "exiting") {
-    return skeletonData;
+    return skeletonData
   }
   if (chartPhase === "loading" && chartStatus === "loading") {
-    return skeletonData;
+    return skeletonData
   }
-  return targetData;
+  return targetData
 }
 
 interface PhaseInputs {
-  chartStatus: ChartStatus;
-  chartPhase: ChartPhase;
-  animationDuration: number;
-  revealSignature: string;
-  skipEnterReveal: boolean;
+  chartStatus: ChartStatus
+  chartPhase: ChartPhase
+  animationDuration: number
+  revealSignature: string
+  skipEnterReveal: boolean
 }
 
 interface PhaseTransition {
-  nextPhase: ChartPhase;
-  resetLoaded: boolean;
-  bumpConceal: boolean;
-  bumpReveal: boolean;
+  nextPhase: ChartPhase
+  resetLoaded: boolean
+  bumpConceal: boolean
+  bumpReveal: boolean
 }
 
 function phaseInputsEqual(a: PhaseInputs, b: PhaseInputs): boolean {
@@ -73,7 +69,7 @@ function phaseInputsEqual(a: PhaseInputs, b: PhaseInputs): boolean {
     a.animationDuration === b.animationDuration &&
     a.revealSignature === b.revealSignature &&
     a.skipEnterReveal === b.skipEnterReveal
-  );
+  )
 }
 
 /** loading ↔ ready status flip: the phase to enter, or null when unchanged. */
@@ -81,42 +77,42 @@ function resolveStatusTransition(
   prevStatus: ChartStatus,
   chartStatus: ChartStatus,
   animationDuration: number,
-  yDomainTweenDuration: number
+  yDomainTweenDuration: number,
 ): { phase: ChartPhase; conceal: boolean } | null {
   if (chartStatus === "ready" && prevStatus === "loading") {
     if (animationDuration > 0) {
-      return { phase: "exiting", conceal: false };
+      return { phase: "exiting", conceal: false }
     }
     return {
       phase: yDomainTweenDuration <= 0 ? "revealing" : "gridTweenReady",
       conceal: false,
-    };
+    }
   }
   if (chartStatus === "loading" && prevStatus === "ready") {
     if (animationDuration > 0) {
-      return { phase: "exitingReady", conceal: true };
+      return { phase: "exitingReady", conceal: true }
     }
     return {
       phase: yDomainTweenDuration <= 0 ? "loading" : "gridTweenLoading",
       conceal: false,
-    };
+    }
   }
-  return null;
+  return null
 }
 
 /** Motion replay (Studio motion URL state / duration change) while resting. */
 function shouldReplayReveal(prev: PhaseInputs, next: PhaseInputs): boolean {
   if (next.skipEnterReveal || next.chartStatus !== "ready") {
-    return false;
+    return false
   }
   if (next.chartPhase !== "ready") {
-    return false;
+    return false
   }
   return (
     prev.animationDuration !== next.animationDuration ||
     prev.revealSignature !== next.revealSignature ||
     prev.skipEnterReveal !== next.skipEnterReveal
-  );
+  )
 }
 
 /**
@@ -126,28 +122,28 @@ function shouldReplayReveal(prev: PhaseInputs, next: PhaseInputs): boolean {
 function resolvePhaseTransition(
   prev: PhaseInputs,
   next: PhaseInputs,
-  yDomainTweenDuration: number
+  yDomainTweenDuration: number,
 ): PhaseTransition {
-  let nextPhase = next.chartPhase;
-  let resetLoaded = false;
-  let bumpConceal = false;
+  let nextPhase = next.chartPhase
+  let resetLoaded = false
+  let bumpConceal = false
 
   if (prev.chartStatus === next.chartStatus) {
     if (shouldReplayReveal(prev, next)) {
-      nextPhase = "revealing";
-      resetLoaded = true;
+      nextPhase = "revealing"
+      resetLoaded = true
     }
   } else {
     const status = resolveStatusTransition(
       prev.chartStatus,
       next.chartStatus,
       next.animationDuration,
-      yDomainTweenDuration
-    );
+      yDomainTweenDuration,
+    )
     if (status) {
-      nextPhase = status.phase;
-      resetLoaded = true;
-      bumpConceal = status.conceal;
+      nextPhase = status.phase
+      resetLoaded = true
+      bumpConceal = status.conceal
     }
   }
 
@@ -156,9 +152,9 @@ function resolvePhaseTransition(
     nextPhase === "revealing" &&
     (prev.chartPhase !== "revealing" ||
       nextPhase !== next.chartPhase ||
-      prev.animationDuration !== next.animationDuration);
+      prev.animationDuration !== next.animationDuration)
 
-  return { nextPhase, resetLoaded, bumpConceal, bumpReveal };
+  return { nextPhase, resetLoaded, bumpConceal, bumpReveal }
 }
 
 /**
@@ -182,15 +178,15 @@ export function useChartPhaseOrchestrator({
   skipEnterReveal = false,
 }: UseChartPhaseOrchestratorOptions) {
   const [chartPhase, setChartPhase] = useState<ChartPhase>(() =>
-    resolveInitialChartPhase(chartStatus, skipEnterReveal, animationDuration)
-  );
+    resolveInitialChartPhase(chartStatus, skipEnterReveal, animationDuration),
+  )
   const [revealEpoch, setRevealEpoch] = useState(() =>
-    chartStatus === "ready" && !skipEnterReveal ? 1 : 0
-  );
-  const [concealEpoch, setConcealEpoch] = useState(0);
+    chartStatus === "ready" && !skipEnterReveal ? 1 : 0,
+  )
+  const [concealEpoch, setConcealEpoch] = useState(0)
   const [isLoaded, setIsLoaded] = useState(
-    () => chartStatus === "ready" && (skipEnterReveal || animationDuration <= 0)
-  );
+    () => chartStatus === "ready" && (skipEnterReveal || animationDuration <= 0),
+  )
 
   // Previous inputs — compared during render to derive transitions.
   const [prev, setPrev] = useState<PhaseInputs>({
@@ -199,7 +195,7 @@ export function useChartPhaseOrchestrator({
     animationDuration,
     revealSignature,
     skipEnterReveal,
-  });
+  })
 
   const current: PhaseInputs = {
     chartStatus,
@@ -207,74 +203,63 @@ export function useChartPhaseOrchestrator({
     animationDuration,
     revealSignature,
     skipEnterReveal,
-  };
+  }
   if (!phaseInputsEqual(prev, current)) {
-    const transition = resolvePhaseTransition(
-      prev,
-      current,
-      yDomainTweenDuration
-    );
+    const transition = resolvePhaseTransition(prev, current, yDomainTweenDuration)
     if (transition.resetLoaded) {
-      setIsLoaded(false);
+      setIsLoaded(false)
     }
     if (transition.bumpConceal) {
-      setConcealEpoch((epoch) => epoch + 1);
+      setConcealEpoch((epoch) => epoch + 1)
     }
     if (transition.bumpReveal) {
-      setRevealEpoch((epoch) => epoch + 1);
+      setRevealEpoch((epoch) => epoch + 1)
     }
     if (transition.nextPhase !== chartPhase) {
-      setChartPhase(transition.nextPhase);
+      setChartPhase(transition.nextPhase)
     }
-    setPrev({ ...current, chartPhase: transition.nextPhase });
+    setPrev({ ...current, chartPhase: transition.nextPhase })
   }
 
-  const plotData = resolvePlotData(
-    chartPhase,
-    chartStatus,
-    skeletonData,
-    targetData
-  );
+  const plotData = resolvePlotData(chartPhase, chartStatus, skeletonData, targetData)
 
   /** Loading pulse exit finished — tween grid to ready spacing next. */
   const notifyLoadingPulseComplete = useCallback(() => {
-    setChartPhase((phase) => (phase === "exiting" ? "gridTweenReady" : phase));
-  }, []);
+    setChartPhase((phase) => (phase === "exiting" ? "gridTweenReady" : phase))
+  }, [])
 
   /** Ready series conceal finished — tween grid to loading spacing next. */
   const notifyRevealConcealComplete = useCallback(() => {
-    setChartPhase((phase) =>
-      phase === "exitingReady" ? "gridTweenLoading" : phase
-    );
-  }, []);
+    setChartPhase((phase) => (phase === "exitingReady" ? "gridTweenLoading" : phase))
+  }, [])
 
   /** Grid tween finished — enter the next resting phase. */
   const notifyYDomainTweenComplete = useCallback(() => {
     setChartPhase((phase) => {
       if (phase === "gridTweenLoading") {
-        return "loading";
+        return "loading"
       }
       if (phase === "gridTweenReady") {
-        return "revealing";
+        return "revealing"
       }
-      return phase;
-    });
-  }, []);
+      return phase
+    })
+  }, [])
 
   // Reveal timer — the only async transition owned by this hook.
   useEffect(() => {
     if (chartPhase !== "revealing") {
-      return;
+      return
     }
     const timer = window.setTimeout(
       () => {
-        setChartPhase("ready");
-        setIsLoaded(true);
+        setChartPhase("ready")
+        setIsLoaded(true)
       },
-      Math.max(0, animationDuration)
-    );
-    return () => window.clearTimeout(timer);
-  }, [animationDuration, chartPhase]);
+      Math.max(0, animationDuration),
+    )
+    return () => window.clearTimeout(timer)
+  }, [animationDuration, chartPhase])
 
   return {
     chartPhase,
@@ -285,5 +270,5 @@ export function useChartPhaseOrchestrator({
     notifyLoadingPulseComplete,
     notifyRevealConcealComplete,
     notifyYDomainTweenComplete,
-  };
+  }
 }

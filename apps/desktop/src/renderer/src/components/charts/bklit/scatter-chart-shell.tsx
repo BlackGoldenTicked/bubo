@@ -1,8 +1,8 @@
-"use client";
+"use client"
 
-import { bisector } from "d3-array";
-import { scaleLinear, scaleTime } from "d3-scale";
-import type { Transition } from "motion/react";
+import { bisector } from "d3-array"
+import { scaleLinear, scaleTime } from "d3-scale"
+import type { Transition } from "motion/react"
 import {
   Children,
   isValidElement,
@@ -12,52 +12,52 @@ import {
   useEffect,
   useMemo,
   useState,
-} from "react";
-import { DEFAULT_ANIMATION_EASING } from "./animation";
+} from "react"
+import { DEFAULT_ANIMATION_EASING } from "./animation"
 import {
   isClipExcludedComponent,
   isPostOverlayComponent,
   isUnderlayComponent,
   resolveLazyChartChild,
-} from "./chart-child-passthrough";
+} from "./chart-child-passthrough"
 import {
   type ChartContextValue,
   ChartProvider,
   type LineConfig,
   type Margin,
-} from "./chart-context";
-import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
-import { lazyLabels, shortDateFmt } from "./chart-formatters";
-import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
-import { useReferenceAreaConfigs } from "./reference-area-config";
+} from "./chart-context"
+import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs"
+import { lazyLabels, shortDateFmt } from "./chart-formatters"
+import { type ChartPhase, DEFAULT_CHART_LIFECYCLE } from "./chart-phase"
+import { useReferenceAreaConfigs } from "./reference-area-config"
 import {
   minDistinctStepRatio,
   type ResolvedScatterJitterConfig,
   ScatterJitterContext,
   type ScatterJitterOffsets,
   scatterJitterRangePadding,
-} from "./scatter-jitter";
-import { useScatterChartInteraction } from "./use-scatter-chart-interaction";
-import { buildYScalesForLines, getPrimaryYScale } from "./y-axis-scales";
+} from "./scatter-jitter"
+import { useScatterChartInteraction } from "./use-scatter-chart-interaction"
+import { buildYScalesForLines, getPrimaryYScale } from "./y-axis-scales"
 
 export interface ScatterChartInnerProps {
-  width: number;
-  height: number;
-  data: Record<string, unknown>[];
-  xDataKey: string;
-  margin: Margin;
-  animationDuration: number;
-  animationEasing?: string;
-  enterTransition?: Transition;
-  revealSignature?: string;
-  children: ReactNode;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  lines: LineConfig[];
+  width: number
+  height: number
+  data: Record<string, unknown>[]
+  xDataKey: string
+  margin: Margin
+  animationDuration: number
+  animationEasing?: string
+  enterTransition?: Transition
+  revealSignature?: string
+  children: ReactNode
+  containerRef: React.RefObject<HTMLDivElement | null>
+  lines: LineConfig[]
   /** X-axis tick / date-pill label formatter. Default: "Jan 1" */
-  formatXLabel?: (date: Date) => string;
+  formatXLabel?: (date: Date) => string
   /** Resolved jitter config (see `ScatterChart` `jitter`). */
-  jitter?: ResolvedScatterJitterConfig | null;
-  onPhaseChange?: (phase: ChartPhase) => void;
+  jitter?: ResolvedScatterJitterConfig | null
+  onPhaseChange?: (phase: ChartPhase) => void
 }
 
 export function ScatterChartInner({
@@ -79,79 +79,74 @@ export function ScatterChartInner({
 }: ScatterChartInnerProps) {
   // A zero-duration reveal is loaded from the first render, so static charts
   // don't re-render (cursor / interaction wiring) after their first paint.
-  const [isLoaded, setIsLoaded] = useState(() => animationDuration <= 0);
-  const [revealEpoch, setRevealEpoch] = useState(1);
+  const [isLoaded, setIsLoaded] = useState(() => animationDuration <= 0)
+  const [revealEpoch, setRevealEpoch] = useState(1)
 
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
+  const innerWidth = width - margin.left - margin.right
+  const innerHeight = height - margin.top - margin.bottom
 
   const xAccessor = useCallback(
     (d: Record<string, unknown>): Date => {
-      const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      const value = d[xDataKey]
+      return value instanceof Date ? value : new Date(value as string | number)
     },
-    [xDataKey]
-  );
+    [xDataKey],
+  )
 
   const bisectDate = useMemo(
     () => bisector<Record<string, unknown>, Date>((d) => xAccessor(d)).left,
-    [xAccessor]
-  );
+    [xAccessor],
+  )
 
   const baseRangePadding = useMemo(() => {
     if (lines.length === 0) {
-      return 12;
+      return 12
     }
-    const maxRadius = Math.max(...lines.map((line) => line.strokeWidth ?? 5));
-    return maxRadius + 10;
-  }, [lines]);
+    const maxRadius = Math.max(...lines.map((line) => line.strokeWidth ?? 5))
+    return maxRadius + 10
+  }, [lines])
 
   const stepRatio = useMemo(
     () =>
-      jitter && jitter.x > 0
-        ? minDistinctStepRatio(data.map((d) => xAccessor(d).getTime()))
-        : 0,
-    [data, jitter, xAccessor]
-  );
+      jitter && jitter.x > 0 ? minDistinctStepRatio(data.map((d) => xAccessor(d).getTime())) : 0,
+    [data, jitter, xAccessor],
+  )
 
   const xRangePadding = scatterJitterRangePadding(
     baseRangePadding,
     innerWidth,
     stepRatio,
-    jitter?.x ?? 0
-  );
+    jitter?.x ?? 0,
+  )
 
   const xScale = useMemo(() => {
-    const dates = data.map((d) => xAccessor(d));
-    const minTime = Math.min(...dates.map((d) => d.getTime()));
-    const maxTime = Math.max(...dates.map((d) => d.getTime()));
+    const dates = data.map((d) => xAccessor(d))
+    const minTime = Math.min(...dates.map((d) => d.getTime()))
+    const maxTime = Math.max(...dates.map((d) => d.getTime()))
 
     return scaleTime<number>()
-      .range([
-        xRangePadding,
-        Math.max(xRangePadding, innerWidth - xRangePadding),
-      ])
-      .domain([minTime, maxTime]);
-  }, [innerWidth, data, xAccessor, xRangePadding]);
+      .range([xRangePadding, Math.max(xRangePadding, innerWidth - xRangePadding)])
+      .domain([minTime, maxTime])
+  }, [innerWidth, data, xAccessor, xRangePadding])
 
   const jitterOffsets = useMemo<ScatterJitterOffsets | null>(() => {
     if (!jitter) {
-      return null;
+      return null
     }
-    const plotWidth = Math.max(0, innerWidth - 2 * xRangePadding);
+    const plotWidth = Math.max(0, innerWidth - 2 * xRangePadding)
     return {
       x: (jitter.x / 2) * plotWidth * stepRatio,
       y: jitter.y,
       seed: jitter.seed,
-    };
-  }, [jitter, innerWidth, xRangePadding, stepRatio]);
+    }
+  }, [jitter, innerWidth, xRangePadding, stepRatio])
 
   const columnWidth = useMemo(() => {
     if (data.length < 2) {
-      return 0;
+      return 0
     }
-    return innerWidth / (data.length - 1);
-  }, [innerWidth, data.length]);
+    return innerWidth / (data.length - 1)
+  }, [innerWidth, data.length])
 
   const yScales = useMemo(
     () =>
@@ -160,35 +155,35 @@ export function ScatterChartInner({
         data,
         innerHeight,
         resolveDomain: (dataKeys) => {
-          let maxValue = 0;
+          let maxValue = 0
           for (const d of data) {
             for (const key of dataKeys) {
-              const value = d[key];
+              const value = d[key]
               if (typeof value === "number" && value > maxValue) {
-                maxValue = value;
+                maxValue = value
               }
             }
           }
-          const top = maxValue <= 0 ? 100 : maxValue * 1.1;
-          return [0, top];
+          const top = maxValue <= 0 ? 100 : maxValue * 1.1
+          return [0, top]
         },
       }),
-    [innerHeight, data, lines]
-  );
+    [innerHeight, data, lines],
+  )
 
   const yScale = getPrimaryYScale(
     yScales,
-    scaleLinear<number>().range([innerHeight, 0]).domain([0, 100])
-  );
+    scaleLinear<number>().range([innerHeight, 0]).domain([0, 100]),
+  )
 
   const dateLabels = useMemo(
     () =>
       lazyLabels(data.length, (index) => {
-        const date = xAccessor(data[index] as Record<string, unknown>);
-        return formatXLabel ? formatXLabel(date) : shortDateFmt.format(date);
+        const date = xAccessor(data[index] as Record<string, unknown>)
+        return formatXLabel ? formatXLabel(date) : shortDateFmt.format(date)
       }),
-    [data, xAccessor, formatXLabel]
-  );
+    [data, xAccessor, formatXLabel],
+  )
 
   // Replay the reveal when motion settings change. Adjusted during render
   // ("store previous props in state") instead of setState in an effect, so a
@@ -196,29 +191,29 @@ export function ScatterChartInner({
   const [revealKey, setRevealKey] = useState({
     animationDuration,
     revealSignature,
-  });
+  })
   if (
     revealKey.animationDuration !== animationDuration ||
     revealKey.revealSignature !== revealSignature
   ) {
-    setRevealKey({ animationDuration, revealSignature });
-    setRevealEpoch((n) => n + 1);
-    setIsLoaded(animationDuration <= 0);
+    setRevealKey({ animationDuration, revealSignature })
+    setRevealEpoch((n) => n + 1)
+    setIsLoaded(animationDuration <= 0)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revealSignature
   useEffect(() => {
     const timer = setTimeout(() => {
-      setIsLoaded(true);
-    }, animationDuration);
-    return () => clearTimeout(timer);
-  }, [animationDuration, revealSignature]);
+      setIsLoaded(true)
+    }, animationDuration)
+    return () => clearTimeout(timer)
+  }, [animationDuration, revealSignature])
 
   useEffect(() => {
-    onPhaseChange?.(isLoaded ? "ready" : "revealing");
-  }, [isLoaded, onPhaseChange]);
+    onPhaseChange?.(isLoaded ? "ready" : "revealing")
+  }, [isLoaded, onPhaseChange])
 
-  const canInteract = isLoaded;
+  const canInteract = isLoaded
 
   const {
     tooltipData,
@@ -238,40 +233,40 @@ export function ScatterChartInner({
     bisectDate,
     canInteract,
     jitter: jitterOffsets,
-  });
+  })
 
-  const referenceAreas = useReferenceAreaConfigs(children);
+  const referenceAreas = useReferenceAreaConfigs(children)
 
   if (width < 10 || height < 10) {
-    return null;
+    return null
   }
 
-  const defsChildren: ReactElement[] = [];
-  const clipExcludedChildren: ReactElement[] = [];
-  const underlayChildren: ReactElement[] = [];
-  const preOverlayChildren: ReactElement[] = [];
-  const postOverlayChildren: ReactElement[] = [];
+  const defsChildren: ReactElement[] = []
+  const clipExcludedChildren: ReactElement[] = []
+  const underlayChildren: ReactElement[] = []
+  const preOverlayChildren: ReactElement[] = []
+  const postOverlayChildren: ReactElement[] = []
 
   Children.forEach(children, (rawChild) => {
     if (!isValidElement(rawChild)) {
-      return;
+      return
     }
-    const child = resolveLazyChartChild(rawChild);
+    const child = resolveLazyChartChild(rawChild)
 
     if (isGradientDefComponent(child)) {
-      defsChildren.push(child);
+      defsChildren.push(child)
     } else if (isPatternDefComponent(child)) {
-      preOverlayChildren.push(child);
+      preOverlayChildren.push(child)
     } else if (isPostOverlayComponent(child)) {
-      postOverlayChildren.push(child);
+      postOverlayChildren.push(child)
     } else if (isClipExcludedComponent(child)) {
-      clipExcludedChildren.push(child);
+      clipExcludedChildren.push(child)
     } else if (isUnderlayComponent(child)) {
-      underlayChildren.push(child);
+      underlayChildren.push(child)
     } else {
-      preOverlayChildren.push(child);
+      preOverlayChildren.push(child)
     }
-  });
+  })
 
   const contextValue: ChartContextValue = {
     ...DEFAULT_CHART_LIFECYCLE,
@@ -301,17 +296,12 @@ export function ScatterChartInner({
     selection,
     clearSelection,
     nearestPointHover: jitterOffsets !== null,
-  };
+  }
 
   return (
     <ChartProvider value={contextValue}>
       <ScatterJitterContext.Provider value={jitterOffsets}>
-        <svg
-          aria-hidden="true"
-          className="overflow-visible"
-          height={height}
-          width={width}
-        >
+        <svg aria-hidden="true" className="overflow-visible" height={height} width={width}>
           {defsChildren.length > 0 && <defs>{defsChildren}</defs>}
 
           <rect fill="transparent" height={height} width={width} x={0} y={0} />
@@ -321,13 +311,7 @@ export function ScatterChartInner({
             style={interactionStyle}
             transform={`translate(${margin.left},${margin.top})`}
           >
-            <rect
-              fill="transparent"
-              height={innerHeight}
-              width={innerWidth}
-              x={0}
-              y={0}
-            />
+            <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
 
             {clipExcludedChildren}
             {underlayChildren}
@@ -337,5 +321,5 @@ export function ScatterChartInner({
         </svg>
       </ScatterJitterContext.Provider>
     </ChartProvider>
-  );
+  )
 }

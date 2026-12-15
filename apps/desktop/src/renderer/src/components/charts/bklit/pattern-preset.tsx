@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import type { ReactNode } from "react";
-import { PatternTile } from "./pattern-tile";
+import type { ReactNode } from "react"
+import { PatternTile } from "./pattern-tile"
 
 /**
  * Pattern presets — minimal repeating cells re-authored from Nucleo's free SVG
@@ -10,23 +10,17 @@ import { PatternTile } from "./pattern-tile";
  * and `-dense` variants double or halve it.
  */
 interface PatternPresetDef {
-  label: string;
-  family: PatternPresetFamily;
+  label: string
+  family: PatternPresetFamily
   /** Cell size in user units (the pattern repeats every `size × scale` px). */
-  size: number;
+  size: number
   /** Filled artwork. */
-  fill?: string;
+  fill?: string
   /** 1px-stroked artwork (stroke width follows `strokeWidth`). */
-  stroke?: string;
+  stroke?: string
 }
 
-export type PatternPresetFamily =
-  | "lines"
-  | "grids"
-  | "dashed"
-  | "dots"
-  | "circles"
-  | "tiles";
+export type PatternPresetFamily = "lines" | "grids" | "dashed" | "dots" | "circles" | "tiles"
 
 const PATTERN_PRESET_DEFS = {
   vertical: {
@@ -193,7 +187,7 @@ const PATTERN_PRESET_DEFS = {
     size: 12,
     fill: "M0 0h5v5h-5zM6 6h5v5h-5z",
   },
-} as const satisfies Record<string, PatternPresetDef>;
+} as const satisfies Record<string, PatternPresetDef>
 
 export const PATTERN_PRESET_IDS = [
   "none",
@@ -226,120 +220,112 @@ export const PATTERN_PRESET_IDS = [
   "checkerboard",
   "checkerboard-lg",
   "checkerboard-inset",
-] as const;
+] as const
 
 /** A current preset id (what `PATTERN_PRESET_IDS` lists). */
-export type PatternPresetKey = (typeof PATTERN_PRESET_IDS)[number];
+export type PatternPresetKey = (typeof PATTERN_PRESET_IDS)[number]
 
 /** Ids from the pre-Nucleo preset set, still accepted and mapped forward. */
-export type LegacyPatternPresetId = "diagonal" | "cross" | "accent";
+export type LegacyPatternPresetId = "diagonal" | "cross" | "accent"
 
 /** Any accepted preset id — current or legacy. */
-export type PatternPresetId = PatternPresetKey | LegacyPatternPresetId;
+export type PatternPresetId = PatternPresetKey | LegacyPatternPresetId
 
-const LEGACY_PATTERN_PRESETS: Record<LegacyPatternPresetId, PatternPresetKey> =
-  {
-    diagonal: "diagonal-up",
-    cross: "grid",
-    accent: "diagonal-up",
-  };
+const LEGACY_PATTERN_PRESETS: Record<LegacyPatternPresetId, PatternPresetKey> = {
+  diagonal: "diagonal-up",
+  cross: "grid",
+  accent: "diagonal-up",
+}
 
 /** Map any preset id (current or legacy) to a current one; unknown → `none`. */
-export function resolvePatternPresetId(
-  preset: string | null | undefined
-): PatternPresetKey {
+export function resolvePatternPresetId(preset: string | null | undefined): PatternPresetKey {
   if (!preset) {
-    return "none";
+    return "none"
   }
   if (preset in LEGACY_PATTERN_PRESETS) {
-    return LEGACY_PATTERN_PRESETS[preset as LegacyPatternPresetId];
+    return LEGACY_PATTERN_PRESETS[preset as LegacyPatternPresetId]
   }
   return (PATTERN_PRESET_IDS as readonly string[]).includes(preset)
     ? (preset as PatternPresetKey)
-    : "none";
+    : "none"
 }
 
 export interface PatternPresetMeta {
-  id: Exclude<PatternPresetKey, "none">;
-  label: string;
-  family: PatternPresetFamily;
-  size: number;
+  id: Exclude<PatternPresetKey, "none">
+  label: string
+  family: PatternPresetFamily
+  size: number
 }
 
 /** Every preset except `none`, in display order. */
 export const PATTERN_PRESETS: readonly PatternPresetMeta[] = (
-  Object.entries(PATTERN_PRESET_DEFS) as [
-    Exclude<PatternPresetKey, "none">,
-    PatternPresetDef,
-  ][]
+  Object.entries(PATTERN_PRESET_DEFS) as [Exclude<PatternPresetKey, "none">, PatternPresetDef][]
 ).map(([id, def]) => ({
   id,
   label: def.label,
   family: def.family,
   size: def.size,
-}));
+}))
 
 export interface PatternPresetOptions {
   /** Artwork colour (`currentColor`). Default: `var(--chart-1)` */
-  color?: string;
+  color?: string
   /** Tile size multiplier. Default: 1 */
-  scale?: number;
+  scale?: number
   /** Stroke width for line presets, in cell units. Default: 1 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Artwork opacity. Default: 1 */
-  opacity?: number;
+  opacity?: number
   /** Solid fill painted under the artwork. */
-  tileBackground?: string;
+  tileBackground?: string
   /** @deprecated No effect — only applied to the pre-Nucleo circle presets. */
-  radius?: number;
+  radius?: number
   /** @deprecated No effect — only applied to the pre-Nucleo circle presets. */
-  complement?: boolean;
+  complement?: boolean
   /** @deprecated No effect — only applied to the pre-Nucleo circle presets. */
-  fill?: string;
+  fill?: string
   /** @deprecated No effect — only applied to the pre-Nucleo dot preset. */
-  dotFill?: boolean;
+  dotFill?: boolean
 }
 
 /** Presets drawn as circles. */
 export function isCirclePattern(preset: PatternPresetId): boolean {
-  const id = resolvePatternPresetId(preset);
-  return id !== "none" && PATTERN_PRESET_DEFS[id].family === "circles";
+  const id = resolvePatternPresetId(preset)
+  return id !== "none" && PATTERN_PRESET_DEFS[id].family === "circles"
 }
 
 /** @deprecated Use `isCirclePattern`. */
 export function isCirclesPattern(preset: PatternPresetId): boolean {
-  return isCirclePattern(preset);
+  return isCirclePattern(preset)
 }
 
 /** Rendered tile size for a preset at `scale`. */
 export function patternPresetTileSize(
   preset: PatternPresetId,
-  scale = 1
+  scale = 1,
 ): { width: number; height: number; strokeWidth: number } {
-  const id = resolvePatternPresetId(preset);
-  const def: PatternPresetDef | undefined =
-    id === "none" ? undefined : PATTERN_PRESET_DEFS[id];
-  const size = (def?.size ?? 6) * scale;
+  const id = resolvePatternPresetId(preset)
+  const def: PatternPresetDef | undefined = id === "none" ? undefined : PATTERN_PRESET_DEFS[id]
+  const size = (def?.size ?? 6) * scale
   return {
     width: size,
     height: size,
     strokeWidth: def?.stroke ? scale : 0,
-  };
+  }
 }
 
 /** Renders the `<defs><pattern/></defs>` node for a preset. */
 export function renderPatternPreset(
   preset: PatternPresetId,
   id: string,
-  options: PatternPresetOptions = {}
+  options: PatternPresetOptions = {},
 ): ReactNode {
-  const resolved = resolvePatternPresetId(preset);
+  const resolved = resolvePatternPresetId(preset)
   if (resolved === "none") {
-    return null;
+    return null
   }
-  const def: PatternPresetDef = PATTERN_PRESET_DEFS[resolved];
-  const color =
-    options.color ?? (preset === "accent" ? "#e879f9" : "var(--chart-1)");
+  const def: PatternPresetDef = PATTERN_PRESET_DEFS[resolved]
+  const color = options.color ?? (preset === "accent" ? "#e879f9" : "var(--chart-1)")
 
   return (
     <PatternTile
@@ -360,14 +346,14 @@ export function renderPatternPreset(
         />
       ) : null}
     </PatternTile>
-  );
+  )
 }
 
 export interface PatternPresetProps extends PatternPresetOptions {
   /** Unique id — reference it as `fill="url(#id)"`. */
-  id: string;
+  id: string
   /** Preset to draw. Default: `"diagonal-up"` */
-  preset?: PatternPresetId;
+  preset?: PatternPresetId
 }
 
 /**
@@ -376,12 +362,8 @@ export interface PatternPresetProps extends PatternPresetOptions {
  *
  * @example <PatternPreset id="stripes" preset="diagonal-up" color="var(--chart-2)" />
  */
-export function PatternPreset({
-  id,
-  preset = "diagonal-up",
-  ...options
-}: PatternPresetProps) {
-  return <>{renderPatternPreset(preset, id, options)}</>;
+export function PatternPreset({ id, preset = "diagonal-up", ...options }: PatternPresetProps) {
+  return <>{renderPatternPreset(preset, id, options)}</>
 }
 
-PatternPreset.displayName = "PatternPreset";
+PatternPreset.displayName = "PatternPreset"

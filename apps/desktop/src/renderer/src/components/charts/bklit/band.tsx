@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { type CurveFactory, curveLinear, curveNatural } from "d3-shape";
-import { type ReactNode, useId, useMemo } from "react";
+import { type CurveFactory, curveLinear, curveNatural } from "d3-shape"
+import { type ReactNode, useId, useMemo } from "react"
 import {
   type BandFadeEdges,
   type BandFadeStop,
@@ -12,112 +12,112 @@ import {
   bandFadeStops,
   bandPixelExtent,
   resolveBandFadeSides,
-} from "./band-geometry";
-import { chartCssVars, useChartStable, useYScale } from "./chart-context";
-import { type PatternPresetId, renderPatternPreset } from "./pattern-preset";
-import { useAnimatedBand } from "./use-animated-band";
+} from "./band-geometry"
+import { chartCssVars, useChartStable, useYScale } from "./chart-context"
+import { type PatternPresetId, renderPatternPreset } from "./pattern-preset"
+import { useAnimatedBand } from "./use-animated-band"
 
-export type { BandFadeEdges } from "./band-geometry";
+export type { BandFadeEdges } from "./band-geometry"
 
-export type BandFillType = "solid" | "gradient" | "pattern";
+export type BandFillType = "solid" | "gradient" | "pattern"
 
 export interface BandStrokeProps {
   /** Default: Band `stroke` ?? `fill`. */
-  stroke?: string;
+  stroke?: string
   /** Default: Band `strokeWidth`. */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Default: Band `strokeDasharray`. */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Default: Band `strokeOpacity`. */
-  strokeOpacity?: number;
+  strokeOpacity?: number
 }
 
 export interface BandProps {
   /** Data key for the band's upper edge. */
-  upperKey: string;
+  upperKey: string
   /** Data key for the band's lower edge. */
-  lowerKey: string;
+  lowerKey: string
   /** Y-scale group id. Default: `"left"`. */
-  yAxisId?: string;
+  yAxisId?: string
   /**
    * Tooltip row label. Default: `"lowerKey – upperKey"` (or the key when both
    * edges share one key).
    */
-  label?: string;
+  label?: string
   /**
    * Add a `low – high` row (and dots on both edges) to `ChartTooltip`.
    * Default: true
    */
-  showInTooltip?: boolean;
+  showInTooltip?: boolean
   /** Curve function. Default: curveNatural (same as Line). */
-  curve?: CurveFactory;
+  curve?: CurveFactory
   /** Band colour. Default: var(--chart-line-primary) */
-  fill?: string;
+  fill?: string
   /** Default: `"solid"`. */
-  fillType?: BandFillType;
+  fillType?: BandFillType
   /** Solid opacity, or gradient opacity at the upper edge. Default: 0.15 */
-  fillOpacity?: number;
+  fillOpacity?: number
   /**
    * Fill wherever the upper key drops below the lower key (the two series
    * cross) — e.g. actual below projection, this year behind last year. Uses
    * the same `fillType`, opacities and pattern as `fill`. The colour switches
    * exactly where the edges cross. Default: undefined (one fill throughout).
    */
-  negativeFill?: string;
+  negativeFill?: string
   /** Gradient opacity at the lower edge. Default: 0 */
-  gradientToOpacity?: number;
+  gradientToOpacity?: number
   /** Pattern preset when `fillType` is `"pattern"`. Default: `"diagonal-up"`. */
-  pattern?: PatternPresetId;
+  pattern?: PatternPresetId
   /** Default: `fill`. */
-  patternColor?: string;
-  patternScale?: number;
-  patternStrokeWidth?: number;
+  patternColor?: string
+  patternScale?: number
+  patternStrokeWidth?: number
   /** Opacity applied to the pattern fill. Default: 1 */
-  patternOpacity?: number;
+  patternOpacity?: number
   /** Shared edge stroke colour. Default: `fill`. */
-  stroke?: string;
+  stroke?: string
   /** Default: 1 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Default: undefined (solid). */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Default: 1 */
-  strokeOpacity?: number;
+  strokeOpacity?: number
   /** `false` hides the top edge; an object overrides the shared stroke. */
-  upperStroke?: BandStrokeProps | false;
+  upperStroke?: BandStrokeProps | false
   /** `false` hides the bottom edge; an object overrides the shared stroke. */
-  lowerStroke?: BandStrokeProps | false;
+  lowerStroke?: BandStrokeProps | false
   /**
    * Fade fill and strokes to transparent at the given sides. Horizontal fades
    * span the plot width; vertical fades span the band's own pixel extent.
    * Default: false
    */
-  fadeEdges?: BandFadeEdges;
+  fadeEdges?: BandFadeEdges
   /** Fraction (0–0.5) of the width / height each fade covers. Default: 0.15 */
-  fadeSize?: number;
-  className?: string;
+  fadeSize?: number
+  className?: string
 }
 
 interface ResolvedBandStroke {
-  stroke: string;
-  strokeWidth: number;
-  strokeDasharray?: string;
-  strokeOpacity: number;
+  stroke: string
+  strokeWidth: number
+  strokeDasharray?: string
+  strokeOpacity: number
 }
 
 function resolveEdgeStroke(
   override: BandStrokeProps | false | undefined,
-  base: ResolvedBandStroke
+  base: ResolvedBandStroke,
 ): ResolvedBandStroke | null {
   if (override === false) {
-    return null;
+    return null
   }
   const resolved: ResolvedBandStroke = {
     stroke: override?.stroke ?? base.stroke,
     strokeWidth: override?.strokeWidth ?? base.strokeWidth,
     strokeDasharray: override?.strokeDasharray ?? base.strokeDasharray,
     strokeOpacity: override?.strokeOpacity ?? base.strokeOpacity,
-  };
-  return resolved.strokeWidth > 0 ? resolved : null;
+  }
+  return resolved.strokeWidth > 0 ? resolved : null
 }
 
 function FadeMaskStops({ stops }: { stops: BandFadeStop[] }) {
@@ -127,21 +127,21 @@ function FadeMaskStops({ stops }: { stops: BandFadeStop[] }) {
       offset={stop.offset}
       style={{ stopColor: "white", stopOpacity: stop.opacity }}
     />
-  ));
+  ))
 }
 
 interface BandAreaFillStyle {
   /** `"gradient"` only when the band has a vertical extent. */
-  fillType: BandFillType;
-  extent: { top: number; bottom: number } | null;
-  fillOpacity: number;
-  gradientToOpacity: number;
-  pattern: PatternPresetId;
+  fillType: BandFillType
+  extent: { top: number; bottom: number } | null
+  fillOpacity: number
+  gradientToOpacity: number
+  pattern: PatternPresetId
   /** Pattern colour override; falls back to the layer colour. */
-  patternColor?: string;
-  patternScale?: number;
-  patternStrokeWidth?: number;
-  patternOpacity: number;
+  patternColor?: string
+  patternScale?: number
+  patternStrokeWidth?: number
+  patternOpacity: number
 }
 
 /** The band area in one colour, with its own gradient / pattern defs. */
@@ -151,28 +151,28 @@ function BandAreaFill({
   clipPath,
   style,
 }: {
-  d: string;
-  color: string;
-  clipPath?: string;
-  style: BandAreaFillStyle;
+  d: string
+  color: string
+  clipPath?: string
+  style: BandAreaFillStyle
 }) {
-  const uniqueId = useId().replace(/:/g, "");
-  const paintId = `chart-band-paint-${uniqueId}`;
-  const { extent } = style;
-  const usesPattern = style.fillType === "pattern" && style.pattern !== "none";
-  const usesGradient = style.fillType === "gradient" && extent != null;
+  const uniqueId = useId().replace(/:/g, "")
+  const paintId = `chart-band-paint-${uniqueId}`
+  const { extent } = style
+  const usesPattern = style.fillType === "pattern" && style.pattern !== "none"
+  const usesGradient = style.fillType === "gradient" && extent != null
 
-  let paint: ReactNode = null;
-  let fill = color;
-  let opacity = style.fillOpacity;
+  let paint: ReactNode = null
+  let fill = color
+  let opacity = style.fillOpacity
   if (usesPattern) {
     paint = renderPatternPreset(style.pattern, paintId, {
       color: style.patternColor ?? color,
       scale: style.patternScale,
       strokeWidth: style.patternStrokeWidth,
-    });
-    fill = `url(#${paintId})`;
-    opacity = style.patternOpacity;
+    })
+    fill = `url(#${paintId})`
+    opacity = style.patternOpacity
   } else if (usesGradient) {
     paint = (
       <linearGradient
@@ -183,18 +183,12 @@ function BandAreaFill({
         y1={extent.top}
         y2={extent.bottom}
       >
-        <stop
-          offset={0}
-          style={{ stopColor: color, stopOpacity: style.fillOpacity }}
-        />
-        <stop
-          offset={1}
-          style={{ stopColor: color, stopOpacity: style.gradientToOpacity }}
-        />
+        <stop offset={0} style={{ stopColor: color, stopOpacity: style.fillOpacity }} />
+        <stop offset={1} style={{ stopColor: color, stopOpacity: style.gradientToOpacity }} />
       </linearGradient>
-    );
-    fill = `url(#${paintId})`;
-    opacity = 1;
+    )
+    fill = `url(#${paintId})`
+    opacity = 1
   }
 
   return (
@@ -202,7 +196,7 @@ function BandAreaFill({
       {paint ? <defs>{paint}</defs> : null}
       <path clipPath={clipPath} d={d} fill={fill} fillOpacity={opacity} />
     </>
-  );
+  )
 }
 
 /**
@@ -218,25 +212,25 @@ function BandSplitFill({
   innerHeight,
   style,
 }: {
-  d: string;
-  fill: string;
-  negativeFill: string;
-  segments: BandSegment[];
-  curve: CurveFactory;
-  innerHeight: number;
-  style: BandAreaFillStyle;
+  d: string
+  fill: string
+  negativeFill: string
+  segments: BandSegment[]
+  curve: CurveFactory
+  innerHeight: number
+  style: BandAreaFillStyle
 }) {
-  const uniqueId = useId().replace(/:/g, "");
-  const aboveId = `chart-band-above-${uniqueId}`;
-  const belowId = `chart-band-below-${uniqueId}`;
+  const uniqueId = useId().replace(/:/g, "")
+  const aboveId = `chart-band-above-${uniqueId}`
+  const belowId = `chart-band-below-${uniqueId}`
   const clips = useMemo(() => {
     // Far enough past the plot that a panned / overshooting band stays inside.
-    const far = Math.max(innerHeight, 1) * 3;
+    const far = Math.max(innerHeight, 1) * 3
     return {
       above: bandEdgeClipPath(segments, "lower", "above", curve, far),
       below: bandEdgeClipPath(segments, "lower", "below", curve, far),
-    };
-  }, [segments, curve, innerHeight]);
+    }
+  }, [segments, curve, innerHeight])
 
   return (
     <>
@@ -248,12 +242,7 @@ function BandSplitFill({
           <path d={clips.below} />
         </clipPath>
       </defs>
-      <BandAreaFill
-        clipPath={`url(#${aboveId})`}
-        color={fill}
-        d={d}
-        style={style}
-      />
+      <BandAreaFill clipPath={`url(#${aboveId})`} color={fill} d={d} style={style} />
       <BandAreaFill
         clipPath={`url(#${belowId})`}
         color={negativeFill}
@@ -261,12 +250,12 @@ function BandSplitFill({
         style={{ ...style, patternColor: undefined }}
       />
     </>
-  );
+  )
 }
 
 /** Phases where series strokes are drawn (matches `<Line>`). */
 function isBandVisiblePhase(phase: string): boolean {
-  return phase === "revealing" || phase === "ready" || phase === "exitingReady";
+  return phase === "revealing" || phase === "ready" || phase === "exitingReady"
 }
 
 export function Band({
@@ -304,8 +293,8 @@ export function Band({
     xAccessor,
     chartPhase,
     yDomainTweenDuration,
-  } = useChartStable();
-  const yScale = useYScale(yAxisId);
+  } = useChartStable()
+  const yScale = useYScale(yAxisId)
 
   // Same tween inputs as `<Line>` (animate + ready phase, yDomainTweenDuration)
   // so band edges morph in lockstep with lines on data changes.
@@ -321,32 +310,32 @@ export function Band({
     xAccessor,
     xScale,
     yScale,
-  });
-  const { segments, polyline } = displayed;
+  })
+  const { segments, polyline } = displayed
 
   const paths = useMemo(() => {
-    const pathCurve = polyline ? curveLinear : curve;
+    const pathCurve = polyline ? curveLinear : curve
     return {
       area: bandAreaPath(segments, pathCurve),
       upper: bandEdgePath(segments, "upper", pathCurve),
       lower: bandEdgePath(segments, "lower", pathCurve),
       extent: bandPixelExtent(segments),
-    };
-  }, [segments, polyline, curve]);
+    }
+  }, [segments, polyline, curve])
 
-  const uniqueId = useId().replace(/:/g, "");
-  const hMaskId = `chart-band-fade-x-${uniqueId}`;
-  const vMaskId = `chart-band-fade-y-${uniqueId}`;
+  const uniqueId = useId().replace(/:/g, "")
+  const hMaskId = `chart-band-fade-x-${uniqueId}`
+  const vMaskId = `chart-band-fade-y-${uniqueId}`
 
   if (!isBandVisiblePhase(chartPhase) || paths.area === "") {
-    return null;
+    return null
   }
 
-  const { extent } = paths;
-  const hasExtent = extent != null && extent.bottom - extent.top > 0;
-  const fadeSides = resolveBandFadeSides(fadeEdges);
-  const fadeX = fadeSides.horizontal && innerWidth > 0;
-  const fadeY = fadeSides.vertical && hasExtent;
+  const { extent } = paths
+  const hasExtent = extent != null && extent.bottom - extent.top > 0
+  const fadeSides = resolveBandFadeSides(fadeEdges)
+  const fadeX = fadeSides.horizontal && innerWidth > 0
+  const fadeY = fadeSides.vertical && hasExtent
   const fillStyle: BandAreaFillStyle = {
     extent: hasExtent ? extent : null,
     fillOpacity,
@@ -357,16 +346,16 @@ export function Band({
     patternOpacity,
     patternScale,
     patternStrokeWidth,
-  };
+  }
 
   const baseStroke: ResolvedBandStroke = {
     stroke: stroke ?? fill,
     strokeWidth,
     strokeDasharray,
     strokeOpacity,
-  };
-  const upperEdge = resolveEdgeStroke(upperStroke, baseStroke);
-  const lowerEdge = resolveEdgeStroke(lowerStroke, baseStroke);
+  }
+  const upperEdge = resolveEdgeStroke(upperStroke, baseStroke)
+  const lowerEdge = resolveEdgeStroke(lowerStroke, baseStroke)
 
   // Generous user-space mask region: series extend past the plot while an
   // `xDomain` viewport pans; the gradients pad their end stops beyond it.
@@ -376,13 +365,13 @@ export function Band({
     width: innerWidth * 3,
     x: -innerWidth,
     y: -innerHeight,
-  };
+  }
   const maskRect = {
     height: maskRegion.height,
     width: maskRegion.width,
     x: maskRegion.x,
     y: maskRegion.y,
-  };
+  }
 
   const content = (
     <>
@@ -422,15 +411,11 @@ export function Band({
         />
       ) : null}
     </>
-  );
+  )
 
   return (
     // biome-ignore lint/a11y/noAriaHiddenOnFocusable: decorative band
-    <g
-      aria-hidden="true"
-      className={className ?? "chart-band"}
-      pointerEvents="none"
-    >
+    <g aria-hidden="true" className={className ?? "chart-band"} pointerEvents="none">
       <defs>
         {fadeX ? (
           <>
@@ -442,9 +427,7 @@ export function Band({
               y1={0}
               y2={0}
             >
-              <FadeMaskStops
-                stops={bandFadeStops(fadeSides.left, fadeSides.right, fadeSize)}
-              />
+              <FadeMaskStops stops={bandFadeStops(fadeSides.left, fadeSides.right, fadeSize)} />
             </linearGradient>
             <mask id={hMaskId} {...maskRegion}>
               <rect fill={`url(#${hMaskId}-gradient)`} {...maskRect} />
@@ -461,9 +444,7 @@ export function Band({
               y1={extent.top}
               y2={extent.bottom}
             >
-              <FadeMaskStops
-                stops={bandFadeStops(fadeSides.top, fadeSides.bottom, fadeSize)}
-              />
+              <FadeMaskStops stops={bandFadeStops(fadeSides.top, fadeSides.bottom, fadeSize)} />
             </linearGradient>
             <mask id={vMaskId} {...maskRegion}>
               <rect fill={`url(#${vMaskId}-gradient)`} {...maskRect} />
@@ -475,9 +456,9 @@ export function Band({
         <g mask={fadeY ? `url(#${vMaskId})` : undefined}>{content}</g>
       </g>
     </g>
-  );
+  )
 }
 
-Band.displayName = "Band";
+Band.displayName = "Band"
 
-export default Band;
+export default Band

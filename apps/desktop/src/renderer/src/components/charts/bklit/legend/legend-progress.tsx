@@ -1,16 +1,16 @@
-"use client";
+"use client"
 
-import { Progress } from "@base-ui/react/progress";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { useLegendItem } from "./legend-context";
+import { Progress } from "@base-ui/react/progress"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { useLegendItem } from "./legend-context"
 
 export interface LegendProgressProps {
   /** Track class name */
-  trackClassName?: string;
+  trackClassName?: string
   /** Indicator class name */
-  indicatorClassName?: string;
+  indicatorClassName?: string
   /** Track height. Default: "h-1.5" */
-  height?: string;
+  height?: string
 }
 
 export function LegendProgress({
@@ -18,10 +18,10 @@ export function LegendProgress({
   indicatorClassName = "",
   height = "h-1.5",
 }: LegendProgressProps) {
-  const { item } = useLegendItem();
+  const { item } = useLegendItem()
 
   if (!item.maxValue) {
-    return null;
+    return null
   }
 
   // Note: item.color must remain inline style as it's dynamic data
@@ -31,19 +31,16 @@ export function LegendProgress({
         className={cn(
           "w-full overflow-hidden rounded-full bg-legend-track",
           height,
-          trackClassName
+          trackClassName,
         )}
       >
         <Progress.Indicator
-          className={cn(
-            "h-full rounded-full transition-all duration-500",
-            indicatorClassName
-          )}
+          className={cn("h-full rounded-full transition-all duration-500", indicatorClassName)}
           style={{ backgroundColor: item.color }}
         />
       </Progress.Track>
     </Progress.Root>
-  );
+  )
 }
 
-LegendProgress.displayName = "LegendProgress";
+LegendProgress.displayName = "LegendProgress"

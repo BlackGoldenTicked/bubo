@@ -522,7 +522,9 @@ export function LoansPage() {
                     }))}
                     size={136}
                     defaultLabel="平均已还"
-                    formatSummary={(item) => `${Math.round(item.value)}/${Math.round(item.maxValue)}期`}
+                    formatSummary={(item) =>
+                      `${Math.round(item.value)}/${Math.round(item.maxValue)}期`
+                    }
                   />
                 </div>
                 <div className="min-w-0 md:border-l md:border-[var(--hair-2)] md:pl-5">

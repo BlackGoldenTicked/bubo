@@ -1,25 +1,22 @@
-"use client";
+"use client"
 
-import type { RefObject } from "react";
-import { useChartStable } from "./chart-context";
-import {
-  HighlightSegment,
-  type HighlightSegmentGlow,
-} from "./highlight-segment";
-import { useHighlightSegment } from "./use-highlight-segment";
+import type { RefObject } from "react"
+import { useChartStable } from "./chart-context"
+import { HighlightSegment, type HighlightSegmentGlow } from "./highlight-segment"
+import { useHighlightSegment } from "./use-highlight-segment"
 
 interface SeriesHighlightLayerProps {
   /** Caller already gated `showHighlight && showLine`; this just routes through. */
-  enabled: boolean;
-  height: number;
-  pathRef: RefObject<SVGPathElement | null>;
-  stroke: string;
-  strokeWidth: number;
+  enabled: boolean
+  height: number
+  pathRef: RefObject<SVGPathElement | null>
+  stroke: string
+  strokeWidth: number
   /** Data points either side of the hovered point. Default: 1 */
-  span?: number;
+  span?: number
   /** Soft-end fade (% of band width per side). Default: 0 (hard edges) */
-  fadeLength?: number;
-  glow?: HighlightSegmentGlow;
+  fadeLength?: number
+  glow?: HighlightSegmentGlow
 }
 
 /**
@@ -40,11 +37,11 @@ export function SeriesHighlightLayer({
   fadeLength,
   glow,
 }: SeriesHighlightLayerProps) {
-  const { isLoaded } = useChartStable();
+  const { isLoaded } = useChartStable()
   const { xSpring, widthSpring, isActive } = useHighlightSegment({
     enabled,
     span,
-  });
+  })
   return (
     <HighlightSegment
       fadeLength={fadeLength}
@@ -57,9 +54,9 @@ export function SeriesHighlightLayer({
       width={widthSpring}
       x={xSpring}
     />
-  );
+  )
 }
 
-SeriesHighlightLayer.displayName = "SeriesHighlightLayer";
+SeriesHighlightLayer.displayName = "SeriesHighlightLayer"
 
-export default SeriesHighlightLayer;
+export default SeriesHighlightLayer

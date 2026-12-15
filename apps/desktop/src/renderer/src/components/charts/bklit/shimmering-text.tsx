@@ -1,8 +1,8 @@
-"use client";
+"use client"
 
-import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
-import type { ComponentProps } from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
+import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react"
+import type { ComponentProps } from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
 
 /**
  * Highlight band painted across the text. The gradient is 3× the text width
@@ -10,34 +10,31 @@ import { cn } from "@/components/charts/bklit/lib/utils";
  * window is solid `--color` and the band enters/leaves fully off-text.
  */
 const SHIMMER_GRADIENT =
-  "linear-gradient(90deg, var(--color) 0%, var(--color) 40%, var(--shimmering-color) 50%, var(--color) 60%, var(--color) 100%)";
-const SHIMMER_BG_SIZE = "300% 100%";
+  "linear-gradient(90deg, var(--color) 0%, var(--color) 40%, var(--shimmering-color) 50%, var(--color) 60%, var(--color) 100%)"
+const SHIMMER_BG_SIZE = "300% 100%"
 /** Band off the right edge → band off the left edge (left-to-right sweep). */
-const SWEEP_FROM = "100% 0%";
-const SWEEP_TO = "0% 0%";
+const SWEEP_FROM = "100% 0%"
+const SWEEP_TO = "0% 0%"
 
-export type ShimmeringTextProps = Omit<
-  ComponentProps<typeof m.span>,
-  "children"
-> & {
+export type ShimmeringTextProps = Omit<ComponentProps<typeof m.span>, "children"> & {
   /** The text to render with the shimmering effect. */
-  text: string;
+  text: string
   /**
    * Duration in seconds for one shimmer sweep across the text.
    * @defaultValue 1.5
    */
-  duration?: number;
+  duration?: number
   /**
    * Pause the shimmer (e.g. when the hero leaves the viewport).
    * @defaultValue false
    */
-  paused?: boolean;
+  paused?: boolean
   /**
    * Legacy alias for `paused`.
    * @defaultValue false
    */
-  isStopped?: boolean;
-};
+  isStopped?: boolean
+}
 
 export function ShimmeringText({
   text,
@@ -48,8 +45,8 @@ export function ShimmeringText({
   style,
   ...props
 }: ShimmeringTextProps) {
-  const reducedMotion = useReducedMotion();
-  const stopped = isStopped || paused || reducedMotion === true;
+  const reducedMotion = useReducedMotion()
+  const stopped = isStopped || paused || reducedMotion === true
 
   // One gradient across the whole run (rather than per-character colors), so
   // the highlight is a smooth band and RTL / cursive scripts keep their glyph
@@ -65,7 +62,7 @@ export function ShimmeringText({
         className={cn(
           "inline-block select-none whitespace-nowrap leading-none",
           "[--color:var(--muted-foreground)] [--shimmering-color:var(--foreground)]",
-          className
+          className,
         )}
         initial={{ backgroundPosition: SWEEP_FROM }}
         style={{
@@ -94,5 +91,5 @@ export function ShimmeringText({
         {text}
       </m.span>
     </LazyMotion>
-  );
+  )
 }

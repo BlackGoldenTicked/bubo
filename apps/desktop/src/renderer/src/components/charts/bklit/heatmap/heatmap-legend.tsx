@@ -1,66 +1,63 @@
-"use client";
+"use client"
 
-import { domAnimation, LazyMotion, m } from "motion/react";
-import { memo, useCallback } from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import {
-  defaultHeatmapColorScale,
-  type HeatmapLevelStyles,
-} from "./heatmap-colors";
-import { useHeatmapInteractionOptional } from "./heatmap-context";
-import { HeatmapLegendGradient } from "./heatmap-legend-gradient";
-import { HeatmapLegendSwatch } from "./heatmap-legend-swatch";
+import { domAnimation, LazyMotion, m } from "motion/react"
+import { memo, useCallback } from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { defaultHeatmapColorScale, type HeatmapLevelStyles } from "./heatmap-colors"
+import { useHeatmapInteractionOptional } from "./heatmap-context"
+import { HeatmapLegendGradient } from "./heatmap-legend-gradient"
+import { HeatmapLegendSwatch } from "./heatmap-legend-swatch"
 import {
   getHeatmapContributionLevel,
   isHeatmapHoverEffectEnabled,
   resolveHeatmapHoverStyle,
-} from "./heatmap-utils";
+} from "./heatmap-utils"
 
-export const HEATMAP_LEGEND_LEVELS = [0, 1, 2, 3, 4] as const;
+export const HEATMAP_LEGEND_LEVELS = [0, 1, 2, 3, 4] as const
 
-const HEATMAP_INACTIVE_OPACITY = 0.3;
+const HEATMAP_INACTIVE_OPACITY = 0.3
 /** Smooth tween for inactive opacity + scale on hover. */
 const HEATMAP_INACTIVE_TRANSITION = {
   duration: 0.22,
   ease: [0.4, 0, 0.2, 1] as const,
-};
+}
 
-export type HeatmapLegendVariant = "swatches" | "gradient";
+export type HeatmapLegendVariant = "swatches" | "gradient"
 
 export interface HeatmapLegendProps {
   /** Side label before the swatches. Default: "Less" */
-  lessLabel?: string;
+  lessLabel?: string
   /** Side label after the swatches. Default: "More" */
-  moreLabel?: string;
+  moreLabel?: string
   /** Swatch size in pixels. Default: 11 */
-  cellSize?: number;
+  cellSize?: number
   /** Gap between swatches. Default: 2 */
-  gap?: number;
+  gap?: number
   /** Corner radius for swatches. Default: 2 */
-  cornerRadius?: number;
+  cornerRadius?: number
   /** Horizontal alignment within the legend cell. Default: "end" */
-  align?: "start" | "center" | "end";
+  align?: "start" | "center" | "end"
   /** Legend layout — discrete swatches or a continuous gradient bar. Default: `"swatches"` */
-  variant?: HeatmapLegendVariant;
+  variant?: HeatmapLegendVariant
   /** Gradient bar width in swatch units when `variant="gradient"`. Default: 5 */
-  gradientSpan?: number;
+  gradientSpan?: number
   /** Font size in pixels for side labels. */
-  fontSize?: number;
+  fontSize?: number
   /** Additional class name for less/more labels. */
-  labelClassName?: string;
+  labelClassName?: string
   /** Shared level styles for cells and legend swatches. */
-  levelStyles?: HeatmapLevelStyles;
+  levelStyles?: HeatmapLevelStyles
   /** Override the default color scale (used when `levelStyles` is omitted). */
-  colorScale?: (count: number | null | undefined) => string;
+  colorScale?: (count: number | null | undefined) => string
   /** Opacity for inactive swatches while interacting. Default: 0.3 */
-  inactiveOpacity?: number;
+  inactiveOpacity?: number
   /** Scale for inactive swatches while interacting. Default: 1 */
-  inactiveScale?: number;
+  inactiveScale?: number
   /** Scale for the highlighted swatch while interacting. Default: 1 */
-  activeScale?: number;
+  activeScale?: number
   /** Sync dimming with chart hover. Default: true when inside HeatmapInteractionProvider */
-  interactive?: boolean;
-  className?: string;
+  interactive?: boolean
+  className?: string
 }
 
 export const HeatmapLegend = memo(function HeatmapLegend({
@@ -82,60 +79,53 @@ export const HeatmapLegend = memo(function HeatmapLegend({
   interactive,
   className,
 }: HeatmapLegendProps) {
-  const interaction = useHeatmapInteractionOptional();
-  const isInteractive = interactive ?? interaction != null;
+  const interaction = useHeatmapInteractionOptional()
+  const isInteractive = interactive ?? interaction != null
   const levelStyles =
     levelStylesProp ??
     (HEATMAP_LEGEND_LEVELS.map((level) => ({
       color: colorScale(level),
       fillMode: "solid" as const,
       pattern: "none" as const,
-    })) as unknown as HeatmapLevelStyles);
+    })) as unknown as HeatmapLevelStyles)
 
-  const {
-    hoveredLegendLevel,
-    tooltipData,
-    setHoveredCell,
-    setHoveredLegendLevel,
-    setTooltipData,
-  } = interaction ?? {
-    hoveredLegendLevel: null,
-    tooltipData: null,
-    setHoveredCell: () => undefined,
-    setHoveredLegendLevel: () => undefined,
-    setTooltipData: () => undefined,
-  };
+  const { hoveredLegendLevel, tooltipData, setHoveredCell, setHoveredLegendLevel, setTooltipData } =
+    interaction ?? {
+      hoveredLegendLevel: null,
+      tooltipData: null,
+      setHoveredCell: () => undefined,
+      setHoveredLegendLevel: () => undefined,
+      setTooltipData: () => undefined,
+    }
 
   const highlightedLevel =
-    hoveredLegendLevel ??
-    (tooltipData ? getHeatmapContributionLevel(tooltipData.count) : null);
-  const hoverParams = { inactiveOpacity, inactiveScale, activeScale };
-  const inactiveEnabled = isHeatmapHoverEffectEnabled(hoverParams);
-  const isDimming =
-    isInteractive && highlightedLevel !== null && inactiveEnabled;
+    hoveredLegendLevel ?? (tooltipData ? getHeatmapContributionLevel(tooltipData.count) : null)
+  const hoverParams = { inactiveOpacity, inactiveScale, activeScale }
+  const inactiveEnabled = isHeatmapHoverEffectEnabled(hoverParams)
+  const isDimming = isInteractive && highlightedLevel !== null && inactiveEnabled
 
   const handleLegendEnter = useCallback(
     (level: number) => {
       if (!isInteractive) {
-        return;
+        return
       }
 
-      setHoveredLegendLevel(level);
-      setHoveredCell(null);
-      setTooltipData(null);
+      setHoveredLegendLevel(level)
+      setHoveredCell(null)
+      setTooltipData(null)
     },
-    [isInteractive, setHoveredCell, setHoveredLegendLevel, setTooltipData]
-  );
+    [isInteractive, setHoveredCell, setHoveredLegendLevel, setTooltipData],
+  )
 
   const handleLegendLeave = useCallback(() => {
     if (!isInteractive) {
-      return;
+      return
     }
 
-    setHoveredLegendLevel(null);
-  }, [isInteractive, setHoveredLegendLevel]);
+    setHoveredLegendLevel(null)
+  }, [isInteractive, setHoveredLegendLevel])
 
-  const labelStyle = fontSize == null ? undefined : { fontSize };
+  const labelStyle = fontSize == null ? undefined : { fontSize }
 
   return (
     <LazyMotion features={domAnimation}>
@@ -145,7 +135,7 @@ export const HeatmapLegend = memo(function HeatmapLegend({
           align === "start" && "justify-start",
           align === "center" && "justify-center",
           align === "end" && "justify-end",
-          className
+          className,
         )}
         data-chart-legend=""
         style={labelStyle}
@@ -171,14 +161,10 @@ export const HeatmapLegend = memo(function HeatmapLegend({
         ) : (
           <div className="flex items-center" style={{ gap }}>
             {HEATMAP_LEGEND_LEVELS.map((level) => {
-              const isHighlighted = highlightedLevel === level;
-              const isDimmed = isDimming && !isHighlighted;
-              const hoverStyle = resolveHeatmapHoverStyle(
-                isHighlighted,
-                isDimmed,
-                hoverParams
-              );
-              const style = levelStyles[level];
+              const isHighlighted = highlightedLevel === level
+              const isDimmed = isDimming && !isHighlighted
+              const hoverStyle = resolveHeatmapHoverStyle(isHighlighted, isDimmed, hoverParams)
+              const style = levelStyles[level]
 
               return (
                 <m.span
@@ -204,16 +190,16 @@ export const HeatmapLegend = memo(function HeatmapLegend({
                     style={style}
                   />
                 </m.span>
-              );
+              )
             })}
           </div>
         )}
         <span className={labelClassName}>{moreLabel}</span>
       </div>
     </LazyMotion>
-  );
-});
+  )
+})
 
-HeatmapLegend.displayName = "HeatmapLegend";
+HeatmapLegend.displayName = "HeatmapLegend"
 
-export default HeatmapLegend;
+export default HeatmapLegend

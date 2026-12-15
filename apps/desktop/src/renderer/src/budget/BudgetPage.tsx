@@ -245,9 +245,7 @@ export function BudgetPage() {
             />
           </div>
           <div className="min-w-0 lg:border-l lg:border-[var(--hair-2)] lg:pl-5">
-            <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">
-              分类实际支出对比
-            </div>
+            <div className="mb-1 text-[11px] font-medium text-[var(--ink-3)]">分类实际支出对比</div>
             <HorizontalRankBars
               items={budgets.map((b) => ({
                 id: String(b.id),

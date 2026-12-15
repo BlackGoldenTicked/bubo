@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement, SVGProps } from "react";
+import type { CSSProperties, ReactElement, SVGProps } from "react"
 
 /**
  * Grid rows / columns that render what `@visx/grid` 4.0.0 `GridRows` and
@@ -8,10 +8,10 @@ import type { CSSProperties, ReactElement, SVGProps } from "react";
 
 /** Any scale a grid can read: d3 linear / time / band / point. */
 export interface GridScale<Value> {
-  (value: Value): number | { valueOf(): number } | undefined;
-  domain(): Value[];
-  ticks?: (count?: number) => Value[];
-  bandwidth?: () => number;
+  (value: Value): number | { valueOf(): number } | undefined
+  domain(): Value[]
+  ticks?: (count?: number) => Value[]
+  bandwidth?: () => number
 }
 
 /**
@@ -22,13 +22,13 @@ export interface GridScale<Value> {
 export function gridTickValues<Value>(
   scale: GridScale<Value>,
   numTicks: number | undefined = 10,
-  tickValues?: Value[]
+  tickValues?: Value[],
 ): Value[] {
   if (tickValues) {
-    return tickValues;
+    return tickValues
   }
   if ("ticks" in scale && scale.ticks) {
-    return scale.ticks(numTicks);
+    return scale.ticks(numTicks)
   }
   return scale
     .domain()
@@ -36,8 +36,8 @@ export function gridTickValues<Value>(
       (_, index, all) =>
         numTicks == null ||
         all.length <= numTicks ||
-        index % Math.round((all.length - 1) / numTicks) === 0
-    );
+        index % Math.round((all.length - 1) / numTicks) === 0,
+    )
 }
 
 /**
@@ -50,52 +50,50 @@ export function gridLinePositions<Value>(
     numTicks,
     offset,
     tickValues,
-  }: { numTicks?: number; offset?: number; tickValues?: Value[] } = {}
+  }: { numTicks?: number; offset?: number; tickValues?: Value[] } = {},
 ): number[] {
-  const bandOffset =
-    "bandwidth" in scale && scale.bandwidth ? scale.bandwidth() / 2 : 0;
-  const scaleOffset = (offset ?? 0) + bandOffset;
+  const bandOffset = "bandwidth" in scale && scale.bandwidth ? scale.bandwidth() / 2 : 0
+  const scaleOffset = (offset ?? 0) + bandOffset
   return gridTickValues(scale, numTicks, tickValues).map((tick) => {
-    const mapped = scale(tick);
-    const value =
-      mapped != null && typeof mapped === "object" ? mapped.valueOf() : mapped;
-    return (value ?? 0) + scaleOffset;
-  });
+    const mapped = scale(tick)
+    const value = mapped != null && typeof mapped === "object" ? mapped.valueOf() : mapped
+    return (value ?? 0) + scaleOffset
+  })
 }
 
 type GridLineSvgProps = Omit<
   SVGProps<SVGLineElement>,
   "x1" | "x2" | "y1" | "y2" | "ref" | "scale" | "offset" | "className"
->;
+>
 
 interface GridLinesBaseProps<Value> extends GridLineSvgProps {
-  scale: GridScale<Value>;
+  scale: GridScale<Value>
   /** Group offsets (`translate(left, top)`). Default: 0 */
-  top?: number;
-  left?: number;
+  top?: number
+  left?: number
   /** Class on the wrapping `<g>`. */
-  className?: string;
+  className?: string
   /** Default: 10 (ignored when `tickValues` is set). */
-  numTicks?: number;
-  tickValues?: Value[];
+  numTicks?: number
+  tickValues?: Value[]
   /** Extra pixel offset added to every line. */
-  offset?: number;
-  lineStyle?: CSSProperties;
+  offset?: number
+  lineStyle?: CSSProperties
   /** Default: `#eaf0f6` (visx). */
-  stroke?: string;
+  stroke?: string
   /** Default: 1 */
-  strokeWidth?: string | number;
-  strokeDasharray?: string;
+  strokeWidth?: string | number
+  strokeDasharray?: string
 }
 
 export interface GridRowsProps<Value> extends GridLinesBaseProps<Value> {
   /** Line length. */
-  width: number;
+  width: number
 }
 
 export interface GridColumnsProps<Value> extends GridLinesBaseProps<Value> {
   /** Line length. */
-  height: number;
+  height: number
 }
 
 /** visx `Line` attributes, in visx order; rest props come after. */
@@ -112,14 +110,14 @@ function gridLine(
     lineStyle,
     rest,
   }: {
-    stroke: string;
-    strokeWidth: string | number;
-    strokeDasharray?: string;
-    lineStyle?: CSSProperties;
-    rest: GridLineSvgProps;
-  }
+    stroke: string
+    strokeWidth: string | number
+    strokeDasharray?: string
+    lineStyle?: CSSProperties
+    rest: GridLineSvgProps
+  },
 ) {
-  const rectilinear = x1 === x2 || y1 === y2;
+  const rectilinear = x1 === x2 || y1 === y2
   // An object, not JSX attributes, so the formatter can't re-sort them.
   const props: SVGProps<SVGLineElement> = {
     x1,
@@ -133,8 +131,8 @@ function gridLine(
     strokeDasharray,
     style: lineStyle,
     ...rest,
-  };
-  return <line key={key} {...props} />;
+  }
+  return <line key={key} {...props} />
 }
 
 /**
@@ -143,16 +141,16 @@ function gridLine(
  */
 function wrapGridLines(
   lines: ReactElement[],
-  { className, left, top }: { className?: string; left: number; top: number }
+  { className, left, top }: { className?: string; left: number; top: number },
 ) {
   if (left === 0 && top === 0 && !className) {
-    return <>{lines}</>;
+    return <>{lines}</>
   }
   return (
     <g className={className} transform={`translate(${left}, ${top})`}>
       {lines}
     </g>
-  );
+  )
 }
 
 export function GridRows<Value>({
@@ -170,7 +168,7 @@ export function GridRows<Value>({
   tickValues,
   ...rest
 }: GridRowsProps<Value>) {
-  const positions = gridLinePositions(scale, { numTicks, offset, tickValues });
+  const positions = gridLinePositions(scale, { numTicks, offset, tickValues })
   const lines = positions.map((y, index) =>
     gridLine(`row-line-${index}`, 0, y, width, y, {
       stroke,
@@ -178,9 +176,9 @@ export function GridRows<Value>({
       strokeDasharray,
       lineStyle,
       rest,
-    })
-  );
-  return wrapGridLines(lines, { className, left, top });
+    }),
+  )
+  return wrapGridLines(lines, { className, left, top })
 }
 
 export function GridColumns<Value>({
@@ -198,7 +196,7 @@ export function GridColumns<Value>({
   tickValues,
   ...rest
 }: GridColumnsProps<Value>) {
-  const positions = gridLinePositions(scale, { numTicks, offset, tickValues });
+  const positions = gridLinePositions(scale, { numTicks, offset, tickValues })
   const lines = positions.map((x, index) =>
     gridLine(`column-line-${index}`, x, 0, x, height, {
       stroke,
@@ -206,7 +204,7 @@ export function GridColumns<Value>({
       strokeDasharray,
       lineStyle,
       rest,
-    })
-  );
-  return wrapGridLines(lines, { className, left, top });
+    }),
+  )
+  return wrapGridLines(lines, { className, left, top })
 }

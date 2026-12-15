@@ -8,7 +8,6 @@ export const PatternOrientation = {
   vertical: "vertical",
   diagonal: "diagonal",
   diagonalRightToLeft: "diagonalRightToLeft",
-} as const;
+} as const
 
-export type PatternOrientationType =
-  (typeof PatternOrientation)[keyof typeof PatternOrientation];
+export type PatternOrientationType = (typeof PatternOrientation)[keyof typeof PatternOrientation]

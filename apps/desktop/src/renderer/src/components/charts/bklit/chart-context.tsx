@@ -1,17 +1,17 @@
-"use client";
+"use client"
 
 import {
   type ScaleBand as D3ScaleBand,
   type ScaleLinear as D3ScaleLinear,
   type ScaleTime as D3ScaleTime,
   scaleLinear,
-} from "d3-scale";
+} from "d3-scale"
 
-type ScaleLinear<Output, _Input = number> = D3ScaleLinear<Output, Output>;
-type ScaleTime<Output, _Input = Date | number> = D3ScaleTime<Output, Output>;
-type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
+type ScaleLinear<Output, _Input = number> = D3ScaleLinear<Output, Output>
+type ScaleTime<Output, _Input = Date | number> = D3ScaleTime<Output, Output>
+type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>
 
-import type { Transition } from "motion/react";
+import type { Transition } from "motion/react"
 import {
   createContext,
   type Dispatch,
@@ -24,12 +24,12 @@ import {
   useMemo,
   useState,
   useSyncExternalStore,
-} from "react";
-import type { ChartPhase, ChartStatus } from "./chart-phase";
-import type { ReferenceAreaConfig } from "./reference-area-config";
-import type { ChartSelection } from "./use-chart-interaction";
-import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales";
-import type { YDomain } from "./y-domain-utils";
+} from "react"
+import type { ChartPhase, ChartStatus } from "./chart-phase"
+import type { ReferenceAreaConfig } from "./reference-area-config"
+import type { ChartSelection } from "./use-chart-interaction"
+import { DEFAULT_Y_AXIS_ID } from "./y-axis-scales"
+import type { YDomain } from "./y-domain-utils"
 
 // CSS variable references for theming
 export const chartCssVars = {
@@ -52,7 +52,7 @@ export const chartCssVars = {
   segmentLine: "var(--chart-segment-line)",
   brushBorder: "var(--chart-brush-border)",
   tooltipBackground: "var(--chart-tooltip-background)",
-};
+}
 
 /** Default scatter series colors from the chart palette (`--chart-1` … `--chart-5`). */
 export const defaultScatterColors = [
@@ -61,7 +61,7 @@ export const defaultScatterColors = [
   "var(--chart-3)",
   "var(--chart-4)",
   "var(--chart-5)",
-] as const;
+] as const
 
 /**
  * Above this many x labels, `ChartTooltip` switches to discrete interaction:
@@ -69,61 +69,61 @@ export const defaultScatterColors = [
  * springing (springs would lag behind a dense series). The hover highlight
  * band follows the same rule.
  */
-export const DISCRETE_INTERACTION_LABEL_THRESHOLD = 60;
+export const DISCRETE_INTERACTION_LABEL_THRESHOLD = 60
 
 export interface Margin {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
+  top: number
+  right: number
+  bottom: number
+  left: number
 }
 
 export interface TooltipData {
   /** The data point being hovered */
-  point: Record<string, unknown>;
+  point: Record<string, unknown>
   /** Index in the data array */
-  index: number;
+  index: number
   /** X position in pixels (relative to chart area) */
-  x: number;
+  x: number
   /** Y positions for each line, keyed by dataKey */
-  yPositions: Record<string, number>;
+  yPositions: Record<string, number>
   /** X positions for each series (for grouped bars), keyed by dataKey */
-  xPositions?: Record<string, number>;
+  xPositions?: Record<string, number>
   /**
    * Series whose point is hovered when hover snaps to the nearest point
    * (`ScatterChart` with `jitter`). The tooltip dot and panel follow this
    * point.
    */
-  activeDataKey?: string;
+  activeDataKey?: string
 }
 
 export interface LineConfig {
-  dataKey: string;
-  stroke: string;
-  strokeWidth: number;
+  dataKey: string
+  stroke: string
+  strokeWidth: number
   /** Scale group id (Recharts `yAxisId`). Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /**
    * Key the series is plotted at when it differs from `dataKey` — e.g. the
    * cumulative top of a stacked area. Drives the y-domain, tooltip dots and
    * markers; `dataKey` stays the value shown in tooltips and labels.
    */
-  plotKey?: string;
+  plotKey?: string
   /** Key of the series' lower edge (stacked areas). Default: the zero line. */
-  baseKey?: string;
+  baseKey?: string
 }
 
 /** Y-domain and tooltip inputs collected from a `<Band>` child. */
 export interface BandConfig {
-  yAxisId: string;
-  upperKey: string;
-  lowerKey: string;
+  yAxisId: string
+  upperKey: string
+  lowerKey: string
   /** Tooltip swatch / edge-dot colour (the band's `fill`). */
-  color: string;
+  color: string
   /** Tooltip row label. */
-  label: string;
+  label: string
   /** Whether the band adds a range row and edge dots to `ChartTooltip`. */
-  showInTooltip: boolean;
+  showInTooltip: boolean
 }
 
 /**
@@ -133,136 +133,136 @@ export interface BandConfig {
  */
 export interface ChartHoverContextValue {
   // Tooltip state
-  tooltipData: TooltipData | null;
-  setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
+  tooltipData: TooltipData | null
+  setTooltipData: Dispatch<SetStateAction<TooltipData | null>>
 
   // Selection state (optional - only present when useChartInteraction is used)
   /** Current drag/pinch selection range */
-  selection?: ChartSelection | null;
+  selection?: ChartSelection | null
   /** Clear the current selection */
-  clearSelection?: () => void;
+  clearSelection?: () => void
 
   // Bar chart hover (optional - only present in BarChart)
   /** Index of currently hovered bar */
-  hoveredBarIndex?: number | null;
+  hoveredBarIndex?: number | null
   /** Setter for hovered bar index */
-  setHoveredBarIndex?: (index: number | null) => void;
+  setHoveredBarIndex?: (index: number | null) => void
 
   // Candlestick hover (optional - only present in CandlestickChart)
   /** Index of currently hovered candle */
-  hoveredCandleIndex?: number | null;
+  hoveredCandleIndex?: number | null
   /** Setter for hovered candle index */
-  setHoveredCandleIndex?: (index: number | null) => void;
+  setHoveredCandleIndex?: (index: number | null) => void
 }
 
 export interface ChartContextValue extends ChartHoverContextValue {
   // Data
-  data: Record<string, unknown>[];
+  data: Record<string, unknown>[]
   /** Decimated subset for SVG path rendering; equals `data` when no decimation is needed. */
-  renderData: Record<string, unknown>[];
+  renderData: Record<string, unknown>[]
 
   // Scales
-  xScale: ScaleTime<number, number>;
+  xScale: ScaleTime<number, number>
   /** Primary (left) y-scale — alias for `yScales[DEFAULT_Y_AXIS_ID]`. */
-  yScale: ScaleLinear<number, number>;
+  yScale: ScaleLinear<number, number>
   /** Per-axis y-scales keyed by `yAxisId`. */
-  yScales: Record<string, ScaleLinear<number, number>>;
+  yScales: Record<string, ScaleLinear<number, number>>
 
   // Dimensions
-  width: number;
-  height: number;
-  innerWidth: number;
-  innerHeight: number;
-  margin: Margin;
+  width: number
+  height: number
+  innerWidth: number
+  innerHeight: number
+  margin: Margin
 
   // Column width for spacing calculations
-  columnWidth: number;
+  columnWidth: number
 
   // Container ref for portals
-  containerRef: RefObject<HTMLDivElement | null>;
+  containerRef: RefObject<HTMLDivElement | null>
 
   // Line configurations (extracted from children)
-  lines: LineConfig[];
+  lines: LineConfig[]
 
   /** `<Band>` configs (time-series charts) — tooltip range rows and edge dots. */
-  bands?: BandConfig[];
+  bands?: BandConfig[]
 
   /** {@link ReferenceArea} bands — drives y-axis label colors in range. */
-  referenceAreas: ReferenceAreaConfig[];
+  referenceAreas: ReferenceAreaConfig[]
 
   // Loading / lifecycle (LineChart status transitions)
-  chartPhase: ChartPhase;
-  chartStatus: ChartStatus;
+  chartPhase: ChartPhase
+  chartStatus: ChartStatus
   /** Centered label while `chartPhase` shows loading chrome. */
-  loadingLabel?: string;
+  loadingLabel?: string
   /** Y-domain tween duration when transitioning loading ↔ ready (ms). */
-  yDomainTweenDuration: number;
+  yDomainTweenDuration: number
   /** Nice’d y-domains per axis from skeleton data (placeholder). */
-  yDomainSkeletonByAxis: Record<string, YDomain>;
+  yDomainSkeletonByAxis: Record<string, YDomain>
   /** Nice’d y-domains per axis from the current target data. */
-  yDomainTargetByAxis: Record<string, YDomain>;
+  yDomainTargetByAxis: Record<string, YDomain>
 
   // Animation state
-  isLoaded: boolean;
-  animationDuration: number;
+  isLoaded: boolean
+  animationDuration: number
   /** CSS easing for clip-reveal / line draw (cartesian charts). */
-  animationEasing?: string;
+  animationEasing?: string
   /** Motion enter transition (spring or tween) — drives clip reveal when spring. */
-  enterTransition?: Transition;
+  enterTransition?: Transition
   /** Increments when enter animation should replay. */
-  revealEpoch?: number;
+  revealEpoch?: number
   /** Fired when a one-shot loading pulse (exit / enter) completes. */
-  notifyLoadingPulseComplete?: () => void;
+  notifyLoadingPulseComplete?: () => void
 
   // X accessor - how to get the x value from data points
-  xAccessor: (d: Record<string, unknown>) => Date;
+  xAccessor: (d: Record<string, unknown>) => Date
 
   // Pre-computed date labels for ticker animation
-  dateLabels: string[];
+  dateLabels: string[]
 
   /** Active brush zoom range — when set, axis ticks align to visible data rows. */
-  xDomain?: [Date, Date];
+  xDomain?: [Date, Date]
   /** Full dataset length when brush zoom is enabled (for zoom vs full-range detection). */
-  xDomainSlotCount?: number;
+  xDomainSlotCount?: number
 
   // Bar chart specific (optional - only present in BarChart)
   /** Band scale for categorical x-axis (bar charts) */
-  barScale?: ScaleBand<string>;
+  barScale?: ScaleBand<string>
   /** Width of each bar band */
-  bandWidth?: number;
+  bandWidth?: number
   /** X accessor for bar charts (returns string instead of Date) */
-  barXAccessor?: (d: Record<string, unknown>) => string;
+  barXAccessor?: (d: Record<string, unknown>) => string
   /** Bar chart orientation */
-  orientation?: "vertical" | "horizontal";
+  orientation?: "vertical" | "horizontal"
   /** Whether bars are stacked */
-  stacked?: boolean;
+  stacked?: boolean
   /** Stack offsets: Map of data index -> Map of dataKey -> cumulative offset */
-  stackOffsets?: Map<number, Map<string, number>>;
+  stackOffsets?: Map<number, Map<string, number>>
   /** Squares variant — snap tooltip to top square and size ring dots. */
-  squareSnap?: { squareGap: number; groupGap?: number; fit?: boolean };
+  squareSnap?: { squareGap: number; groupGap?: number; fit?: boolean }
 
   // ComposedChart + SeriesBar (optional)
   /** `SeriesBar` dataKeys in tree order, for grouped columns at each x */
-  composedBarDataKeys?: string[];
+  composedBarDataKeys?: string[]
   /** Target bar width in px (Recharts `barSize` style). */
-  composedBarSize?: number;
+  composedBarSize?: number
   /** Max bar width in px (Recharts `maxBarSize`). */
-  composedMaxBarSize?: number;
+  composedMaxBarSize?: number
   /** Gap between grouped `SeriesBar` columns in px. */
-  composedBarGap?: number;
+  composedBarGap?: number
   /** When true, `SeriesBar` segments stack in child order at each x. */
-  composedStacked?: boolean;
+  composedStacked?: boolean
   /** Per-row cumulative offsets for stacked `SeriesBar` (data index → dataKey → offset). */
-  composedStackOffsets?: Map<number, Map<string, number>>;
+  composedStackOffsets?: Map<number, Map<string, number>>
   /** Vertical gap in px between stacked `SeriesBar` segments. Default: 0 */
-  composedStackGap?: number;
+  composedStackGap?: number
 
   /**
    * Hover resolves to the nearest point in 2D rather than the nearest x column
    * (e.g. `ScatterChart` with `jitter`). `ChartTooltip` hides its crosshair
    * line by default when set, since the line would not mark a single x value.
    */
-  nearestPointHover?: boolean;
+  nearestPointHover?: boolean
 }
 
 /**
@@ -270,17 +270,13 @@ export interface ChartContextValue extends ChartHoverContextValue {
  * (data, scales, dimensions, animation state, layout config). Consumers that
  * subscribe via `useChartStable()` skip re-renders on every mouse move.
  */
-export type ChartStableContextValue = Omit<
-  ChartContextValue,
-  keyof ChartHoverContextValue
->;
+export type ChartStableContextValue = Omit<ChartContextValue, keyof ChartHoverContextValue>
 
 /** `useLayoutEffect` in the browser, `useEffect` on the server (no SSR warning). */
-const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
-const ChartStableContext = createContext<ChartStableContextValue | null>(null);
-const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);
+const ChartStableContext = createContext<ChartStableContextValue | null>(null)
+const ChartHoverContext = createContext<ChartHoverContextValue | null>(null)
 
 /**
  * Subscribable hover/selection state. Time-series charts keep hover in one of
@@ -288,72 +284,70 @@ const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);
  * components that read hover — not the chart shell and its layers.
  */
 export interface ChartHoverStore {
-  getSnapshot: () => ChartHoverContextValue;
-  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => ChartHoverContextValue
+  subscribe: (listener: () => void) => () => void
 }
 
 /** A {@link ChartHoverStore} the owning chart writes to. */
 export interface WritableChartHoverStore extends ChartHoverStore {
-  setTooltipData: Dispatch<SetStateAction<TooltipData | null>>;
-  setSelection: (selection: ChartSelection | null) => void;
+  setTooltipData: Dispatch<SetStateAction<TooltipData | null>>
+  setSelection: (selection: ChartSelection | null) => void
 }
 
-const ChartHoverStoreContext = createContext<ChartHoverStore | null>(null);
+const ChartHoverStoreContext = createContext<ChartHoverStore | null>(null)
 
 export function createChartHoverStore(): WritableChartHoverStore {
-  const listeners = new Set<() => void>();
-  let tooltipData: TooltipData | null = null;
-  let selection: ChartSelection | null = null;
+  const listeners = new Set<() => void>()
+  let tooltipData: TooltipData | null = null
+  let selection: ChartSelection | null = null
   const emit = () => {
-    snapshot = { ...snapshot, tooltipData, selection };
+    snapshot = { ...snapshot, tooltipData, selection }
     for (const listener of listeners) {
-      listener();
+      listener()
     }
-  };
-  const setTooltipData: Dispatch<SetStateAction<TooltipData | null>> = (
-    action
-  ) => {
-    const next = typeof action === "function" ? action(tooltipData) : action;
+  }
+  const setTooltipData: Dispatch<SetStateAction<TooltipData | null>> = (action) => {
+    const next = typeof action === "function" ? action(tooltipData) : action
     if (next === tooltipData) {
-      return;
+      return
     }
-    tooltipData = next;
-    emit();
-  };
+    tooltipData = next
+    emit()
+  }
   const setSelection = (next: ChartSelection | null) => {
     if (next === selection) {
-      return;
+      return
     }
-    selection = next;
-    emit();
-  };
+    selection = next
+    emit()
+  }
   let snapshot: ChartHoverContextValue = {
     tooltipData,
     setTooltipData,
     selection,
     clearSelection: () => setSelection(null),
-  };
+  }
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
-      listeners.add(listener);
+      listeners.add(listener)
       return () => {
-        listeners.delete(listener);
-      };
+        listeners.delete(listener)
+      }
     },
     setTooltipData,
     setSelection,
-  };
+  }
 }
 
-const noop = () => undefined;
+const noop = () => undefined
 
 /** Read-only store over a plain hover value (re-created when it changes). */
 function staticChartHoverStore(value: ChartHoverContextValue): ChartHoverStore {
   return {
     getSnapshot: () => value,
     subscribe: () => noop,
-  };
+  }
 }
 
 /**
@@ -367,21 +361,15 @@ export function ChartHoverStoreProvider({
   children,
   store,
 }: {
-  children: ReactNode;
-  store: ChartHoverStore;
+  children: ReactNode
+  store: ChartHoverStore
 }) {
-  const hover = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot
-  );
+  const hover = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   return (
     <ChartHoverStoreContext.Provider value={store}>
-      <ChartHoverContext.Provider value={hover}>
-        {children}
-      </ChartHoverContext.Provider>
+      <ChartHoverContext.Provider value={hover}>{children}</ChartHoverContext.Provider>
     </ChartHoverStoreContext.Provider>
-  );
+  )
 }
 
 /**
@@ -394,8 +382,8 @@ export function ChartProvider({
   children,
   value,
 }: {
-  children: ReactNode;
-  value: ChartContextValue;
+  children: ReactNode
+  value: ChartContextValue
 }) {
   const stable = useMemo<ChartStableContextValue>(
     () => ({
@@ -491,8 +479,8 @@ export function ChartProvider({
       value.composedStackOffsets,
       value.composedStackGap,
       value.nearestPointHover,
-    ]
-  );
+    ],
+  )
 
   const hover = useMemo<ChartHoverContextValue>(
     () => ({
@@ -514,24 +502,22 @@ export function ChartProvider({
       value.setHoveredBarIndex,
       value.hoveredCandleIndex,
       value.setHoveredCandleIndex,
-    ]
-  );
+    ],
+  )
 
-  const hoverStore = useMemo(() => staticChartHoverStore(hover), [hover]);
+  const hoverStore = useMemo(() => staticChartHoverStore(hover), [hover])
 
   return (
     <ChartStableContext.Provider value={stable}>
       <ChartHoverStoreContext.Provider value={hoverStore}>
-        <ChartHoverContext.Provider value={hover}>
-          {children}
-        </ChartHoverContext.Provider>
+        <ChartHoverContext.Provider value={hover}>{children}</ChartHoverContext.Provider>
       </ChartHoverStoreContext.Provider>
     </ChartStableContext.Provider>
-  );
+  )
 }
 
 /** Stable-slice context, for chart shells that build the slice themselves. */
-export const ChartStableContextProvider = ChartStableContext.Provider;
+export const ChartStableContextProvider = ChartStableContext.Provider
 
 /**
  * Stable slice — data, scales, dimensions, animation state, layout config.
@@ -539,14 +525,14 @@ export const ChartStableContextProvider = ChartStableContext.Provider;
  * context). Prefer this in cold consumers like axes, grid, pattern fills.
  */
 export function useChartStable(): ChartStableContextValue {
-  const context = useContext(ChartStableContext);
+  const context = useContext(ChartStableContext)
   if (!context) {
     throw new Error(
       "useChartStable must be used within a ChartProvider. " +
-        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>."
-    );
+        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>.",
+    )
   }
-  return context;
+  return context
 }
 
 /**
@@ -565,22 +551,20 @@ export function useChartStable(): ChartStableContextValue {
  *   `null` above. By the passive phase every ref is attached; this picks it up.
  */
 export function useChartPortalContainer<T extends HTMLElement>(
-  containerRef: RefObject<T | null> | undefined
+  containerRef: RefObject<T | null> | undefined,
 ): T | null {
   // Seed from the ref when it is already attached (charts render after their
   // container measured, so it usually is) — saves a mount re-render of every
   // portalled axis / tooltip. The effects below stay as the fallback.
-  const [container, setContainer] = useState<T | null>(
-    () => containerRef?.current ?? null
-  );
+  const [container, setContainer] = useState<T | null>(() => containerRef?.current ?? null)
   useIsomorphicLayoutEffect(() => {
-    setContainer(containerRef?.current ?? null);
-  }, [containerRef]);
+    setContainer(containerRef?.current ?? null)
+  }, [containerRef])
   useEffect(() => {
-    const element = containerRef?.current ?? null;
-    setContainer((previous) => (previous === element ? previous : element));
-  }, [containerRef]);
-  return container;
+    const element = containerRef?.current ?? null
+    setContainer((previous) => (previous === element ? previous : element))
+  }, [containerRef])
+  return container
 }
 
 /**
@@ -588,21 +572,15 @@ export function useChartPortalContainer<T extends HTMLElement>(
  * `margin={{…}}` (or the default merge) doesn't defeat memoised chart cores.
  */
 export function useStableMargin(margin: Margin): Margin {
-  const { top, right, bottom, left } = margin;
-  return useMemo(
-    () => ({ top, right, bottom, left }),
-    [top, right, bottom, left]
-  );
+  const { top, right, bottom, left } = margin
+  return useMemo(() => ({ top, right, bottom, left }), [top, right, bottom, left])
 }
 
 /** Y-scale for a series axis (`yAxisId` on Line / Area / YAxis). */
-export function useYScale(
-  yAxisId?: string | number
-): ScaleLinear<number, number> {
-  const { yScales, yScale } = useChartStable();
-  const id =
-    yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
-  return yScales[id] ?? yScale;
+export function useYScale(yAxisId?: string | number): ScaleLinear<number, number> {
+  const { yScales, yScale } = useChartStable()
+  const id = yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId)
+  return yScales[id] ?? yScale
 }
 
 /**
@@ -610,25 +588,19 @@ export function useYScale(
  * that animate toward their final pixels rather than the mid-tween scale.
  * Falls back to {@link useYScale} when no target domain is published.
  */
-export function useSettledYScale(
-  yAxisId?: string | number
-): ScaleLinear<number, number> {
-  const { yDomainTargetByAxis, innerHeight } = useChartStable();
-  const liveScale = useYScale(yAxisId);
-  const id =
-    yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId);
-  const domain =
-    yDomainTargetByAxis?.[id] ?? yDomainTargetByAxis?.[DEFAULT_Y_AXIS_ID];
-  const min = domain?.[0];
-  const max = domain?.[1];
+export function useSettledYScale(yAxisId?: string | number): ScaleLinear<number, number> {
+  const { yDomainTargetByAxis, innerHeight } = useChartStable()
+  const liveScale = useYScale(yAxisId)
+  const id = yAxisId == null || yAxisId === "" ? DEFAULT_Y_AXIS_ID : String(yAxisId)
+  const domain = yDomainTargetByAxis?.[id] ?? yDomainTargetByAxis?.[DEFAULT_Y_AXIS_ID]
+  const min = domain?.[0]
+  const max = domain?.[1]
   const settled = useMemo(
     () =>
-      min == null || max == null
-        ? null
-        : scaleLinear().domain([min, max]).range([innerHeight, 0]),
-    [min, max, innerHeight]
-  );
-  return settled ?? liveScale;
+      min == null || max == null ? null : scaleLinear().domain([min, max]).range([innerHeight, 0]),
+    [min, max, innerHeight],
+  )
+  return settled ?? liveScale
 }
 
 /**
@@ -637,14 +609,14 @@ export function useSettledYScale(
  * actually reads hover state.
  */
 export function useChartHover(): ChartHoverContextValue {
-  const context = useContext(ChartHoverContext);
+  const context = useContext(ChartHoverContext)
   if (!context) {
     throw new Error(
       "useChartHover must be used within a ChartProvider. " +
-        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>."
-    );
+        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>.",
+    )
   }
-  return context;
+  return context
 }
 
 /**
@@ -654,18 +626,16 @@ export function useChartHover(): ChartHoverContextValue {
  * `useChartHover()` for components that only care about part of hover, such
  * as "is the chart hovered" or "which index".
  */
-export function useChartHoverSelector<T>(
-  selector: (hover: ChartHoverContextValue) => T
-): T {
-  const store = useContext(ChartHoverStoreContext);
+export function useChartHoverSelector<T>(selector: (hover: ChartHoverContextValue) => T): T {
+  const store = useContext(ChartHoverStoreContext)
   if (!store) {
     throw new Error(
       "useChartHoverSelector must be used within a ChartProvider. " +
-        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>."
-    );
+        "Make sure your component is wrapped in <LineChart>, <AreaChart>, <BarChart>, or <ComposedChart>.",
+    )
   }
-  const getSelected = () => selector(store.getSnapshot());
-  return useSyncExternalStore(store.subscribe, getSelected, getSelected);
+  const getSelected = () => selector(store.getSnapshot())
+  return useSyncExternalStore(store.subscribe, getSelected, getSelected)
 }
 
 /**
@@ -673,18 +643,16 @@ export function useChartHoverSelector<T>(
  * from hover changes without re-rendering. `null` outside a chart.
  */
 export function useChartHoverStore(): ChartHoverStore | null {
-  return useContext(ChartHoverStoreContext);
+  return useContext(ChartHoverStoreContext)
 }
 
-export function selectTooltipData(
-  hover: ChartHoverContextValue
-): TooltipData | null {
-  return hover.tooltipData;
+export function selectTooltipData(hover: ChartHoverContextValue): TooltipData | null {
+  return hover.tooltipData
 }
 
 /** Whether the chart is hovered or a drag-selection is active. */
 export function selectIsChartHovering(hover: ChartHoverContextValue): boolean {
-  return hover.tooltipData !== null || hover.selection?.active === true;
+  return hover.tooltipData !== null || hover.selection?.active === true
 }
 
 /**
@@ -694,12 +662,12 @@ export function selectIsChartHovering(hover: ChartHoverContextValue): boolean {
  * one slice.
  */
 export function useChart(): ChartContextValue {
-  const stable = useChartStable();
-  const hover = useChartHover();
+  const stable = useChartStable()
+  const hover = useChartHover()
   // Identity changes on every hover (hover is the volatile slice) — that's
   // fine for consumers using this merged hook; they explicitly opted in to
   // re-rendering on hover.
-  return { ...stable, ...hover };
+  return { ...stable, ...hover }
 }
 
 /**
@@ -709,11 +677,9 @@ export function useChart(): ChartContextValue {
  */
 export function isNonSeriesChartChild(child: { type: unknown }): boolean {
   if (typeof child.type !== "function") {
-    return false;
+    return false
   }
-  return Boolean(
-    (child.type as { __chartNonSeries?: boolean }).__chartNonSeries
-  );
+  return Boolean((child.type as { __chartNonSeries?: boolean }).__chartNonSeries)
 }
 
-export default ChartStableContext;
+export default ChartStableContext

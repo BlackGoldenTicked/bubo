@@ -1,20 +1,20 @@
-"use client";
+"use client"
 
-import { m } from "motion/react";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { ShimmeringText } from "./shimmering-text";
+import { m } from "motion/react"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { ShimmeringText } from "./shimmering-text"
 import {
   LINE_LOADING_PULSE_EASE,
   LOADING_LABEL_EXIT_S,
   LOADING_LABEL_EXIT_Y_PX,
-} from "./line-loading-timing";
+} from "./line-loading-timing"
 
 export interface ChartLoadingLabelProps {
   /** Label shown centered over the chart. */
-  text?: string;
-  className?: string;
+  text?: string
+  className?: string
   /** Animate down, fade, and blur during loading → ready handoff. */
-  exiting?: boolean;
+  exiting?: boolean
 }
 
 export function ChartLoadingLabel({
@@ -23,7 +23,7 @@ export function ChartLoadingLabel({
   exiting = false,
 }: ChartLoadingLabelProps) {
   if (!text.trim()) {
-    return null;
+    return null
   }
 
   return (
@@ -36,7 +36,7 @@ export function ChartLoadingLabel({
       aria-live="polite"
       className={cn(
         "pointer-events-none absolute inset-0 flex items-center justify-center",
-        className
+        className,
       )}
       initial={false}
       role="status"
@@ -50,7 +50,7 @@ export function ChartLoadingLabel({
         text={text}
       />
     </m.div>
-  );
+  )
 }
 
-export default ChartLoadingLabel;
+export default ChartLoadingLabel

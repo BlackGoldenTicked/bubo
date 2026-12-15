@@ -1,106 +1,106 @@
-"use client";
+"use client"
 
-import { m, useSpring } from "motion/react";
-import { useEffect, useId } from "react";
-import { type SpringConfig, useChartConfig } from "../chart-config-context";
-import { chartCssVars } from "../chart-context";
+import { m, useSpring } from "motion/react"
+import { useEffect, useId } from "react"
+import { type SpringConfig, useChartConfig } from "../chart-config-context"
+import { chartCssVars } from "../chart-context"
 import {
   type IndicatorFadeEdges,
   indicatorFadeGradientStops,
   resolveVerticalFadeSides,
-} from "../indicator-fade";
+} from "../indicator-fade"
 
 export type IndicatorWidth =
   | number // Pixel width
   | "line" // 1px line (default)
   | "thin" // 2px
   | "medium" // 4px
-  | "thick"; // 8px
+  | "thick" // 8px
 
 export interface TooltipIndicatorProps {
   /** X position in pixels (center of the indicator) */
-  x: number;
+  x: number
   /** Height of the indicator */
-  height: number;
+  height: number
   /** Whether the indicator is visible */
-  visible: boolean;
+  visible: boolean
   /**
    * Width of the indicator - number (pixels) or preset.
    * Ignored if `span` is provided.
    */
-  width?: IndicatorWidth;
+  width?: IndicatorWidth
   /**
    * Number of columns/days to span, with current point centered.
    * Requires `columnWidth` to be set.
    */
-  span?: number;
+  span?: number
   /** Width of a single column/day in pixels. Required when using `span`. */
-  columnWidth?: number;
+  columnWidth?: number
   /** Primary color at edges (10% and 90%) */
-  colorEdge?: string;
+  colorEdge?: string
   /** Secondary color at center (50%) */
-  colorMid?: string;
+  colorMid?: string
   /**
    * Bottom colour for a vertical colour ramp: the indicator blends from
    * `colorMid` (top) to `colorEnd` (bottom). Composes with `fadeEdges`.
    */
-  colorEnd?: string;
+  colorEnd?: string
   /**
    * Y (px) where the indicator ends, e.g. the hovered point. Springs with the
    * indicator. Default: `height` (full plot).
    */
-  bottom?: number;
+  bottom?: number
   /** Vertical fade: both ends, top, bottom, or none (solid). */
-  fadeEdges?: IndicatorFadeEdges | boolean;
+  fadeEdges?: IndicatorFadeEdges | boolean
   /** Fade zone size as a percentage of indicator height. Default: 10 */
-  fadeLength?: number;
+  fadeLength?: number
   /** Animate position with a spring. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /** Unique ID for the gradient. Default: generated per instance. */
-  gradientId?: string;
+  gradientId?: string
   /** Per-chart override; falls back to `ChartConfigProvider.tooltipSpring`. */
-  springConfig?: SpringConfig;
+  springConfig?: SpringConfig
   /** SVG stroke dash pattern. When set, renders a dashed stroke instead of a solid fill. */
-  strokeDasharray?: string;
+  strokeDasharray?: string
 }
 
 function resolveWidth(width: IndicatorWidth): number {
   if (typeof width === "number") {
-    return width;
+    return width
   }
   switch (width) {
     case "line":
-      return 1;
+      return 1
     case "thin":
-      return 2;
+      return 2
     case "medium":
-      return 4;
+      return 4
     case "thick":
-      return 8;
+      return 8
     default:
-      return 1;
+      return 1
   }
 }
 
 /** Colour at a gradient `offset` ("40%") on a top → bottom ramp. */
 function verticalRampColor(top: string, end: string, offset: string): string {
-  const percent = Number.parseFloat(offset);
+  const percent = Number.parseFloat(offset)
   if (percent <= 0) {
-    return top;
+    return top
   }
   if (percent >= 100) {
-    return end;
+    return end
   }
-  return `color-mix(in srgb, ${end} ${percent}%, ${top})`;
+  return `color-mix(in srgb, ${end} ${percent}%, ${top})`
 }
 
 // Inner-only-on-visible so `useSpring` initializes at the real cursor x
 // instead of 0 on first hover.
 export function TooltipIndicator(props: TooltipIndicatorProps) {
   if (!props.visible) {
-    return null;
+    return null
   }
-  return <TooltipIndicatorInner {...props} />;
+  return <TooltipIndicatorInner {...props} />
 }
 
 function TooltipIndicatorInner({
@@ -123,43 +123,40 @@ function TooltipIndicatorInner({
 }: TooltipIndicatorProps) {
   // Per-instance id: a shared id makes every chart on the page resolve
   // `url(#…)` to the first chart's gradient (and its colours).
-  const generatedId = useId();
-  const gradientId =
-    gradientIdProp ?? `tooltip-indicator-gradient-${generatedId}`;
-  const { tooltipSpring } = useChartConfig();
-  const effectiveSpring = springConfig ?? tooltipSpring;
+  const generatedId = useId()
+  const gradientId = gradientIdProp ?? `tooltip-indicator-gradient-${generatedId}`
+  const { tooltipSpring } = useChartConfig()
+  const effectiveSpring = springConfig ?? tooltipSpring
 
   const pixelWidth =
-    span !== undefined && columnWidth !== undefined
-      ? span * columnWidth
-      : resolveWidth(width);
+    span !== undefined && columnWidth !== undefined ? span * columnWidth : resolveWidth(width)
 
-  const rectX = x - pixelWidth / 2;
-  const lineX = x;
-  const endY = Math.max(0, Math.min(height, bottom ?? height));
-  const animatedX = useSpring(rectX, effectiveSpring);
-  const animatedLineX = useSpring(lineX, effectiveSpring);
-  const animatedEndY = useSpring(endY, effectiveSpring);
+  const rectX = x - pixelWidth / 2
+  const lineX = x
+  const endY = Math.max(0, Math.min(height, bottom ?? height))
+  const animatedX = useSpring(rectX, effectiveSpring)
+  const animatedLineX = useSpring(lineX, effectiveSpring)
+  const animatedEndY = useSpring(endY, effectiveSpring)
 
   if (animate) {
-    animatedX.set(rectX);
-    animatedLineX.set(lineX);
-    animatedEndY.set(endY);
+    animatedX.set(rectX)
+    animatedLineX.set(lineX)
+    animatedEndY.set(endY)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: we need to jump the animatedX when the visible prop changes
   useEffect(() => {
-    animatedX.set(rectX);
-    animatedLineX.set(lineX);
-    animatedEndY.set(endY);
-  }, [animatedLineX, animatedX, animatedEndY, endY, lineX, rectX, visible]);
+    animatedX.set(rectX)
+    animatedLineX.set(lineX)
+    animatedEndY.set(endY)
+  }, [animatedLineX, animatedX, animatedEndY, endY, lineX, rectX, visible])
 
-  const indicatorFill = colorMid || colorEdge;
-  const fadeSides = resolveVerticalFadeSides(fadeEdges);
-  const dashed = Boolean(strokeDasharray);
+  const indicatorFill = colorMid || colorEdge
+  const fadeSides = resolveVerticalFadeSides(fadeEdges)
+  const dashed = Boolean(strokeDasharray)
 
   if (dashed) {
-    const strokeWidth = Math.max(1, pixelWidth);
+    const strokeWidth = Math.max(1, pixelWidth)
     return animate ? (
       <m.line
         stroke={indicatorFill}
@@ -180,32 +177,20 @@ function TooltipIndicatorInner({
         y1={0}
         y2={endY}
       />
-    );
+    )
   }
 
   if (!(fadeSides.any || colorEnd)) {
     return animate ? (
-      <m.rect
-        fill={indicatorFill}
-        height={animatedEndY}
-        width={pixelWidth}
-        x={animatedX}
-        y={0}
-      />
+      <m.rect fill={indicatorFill} height={animatedEndY} width={pixelWidth} x={animatedX} y={0} />
     ) : (
-      <rect
-        fill={indicatorFill}
-        height={endY}
-        width={pixelWidth}
-        x={rectX}
-        y={0}
-      />
-    );
+      <rect fill={indicatorFill} height={endY} width={pixelWidth} x={rectX} y={0} />
+    )
   }
 
-  const fadeStops = indicatorFadeGradientStops(fadeSides, fadeLength);
+  const fadeStops = indicatorFadeGradientStops(fadeSides, fadeLength)
   if (colorEnd && fadeStops.length === 1) {
-    fadeStops.push({ offset: "100%", opacity: 1 });
+    fadeStops.push({ offset: "100%", opacity: 1 })
   }
 
   return (
@@ -235,18 +220,12 @@ function TooltipIndicatorInner({
           y={0}
         />
       ) : (
-        <rect
-          fill={`url(#${gradientId})`}
-          height={endY}
-          width={pixelWidth}
-          x={rectX}
-          y={0}
-        />
+        <rect fill={`url(#${gradientId})`} height={endY} width={pixelWidth} x={rectX} y={0} />
       )}
     </g>
-  );
+  )
 }
 
-TooltipIndicator.displayName = "TooltipIndicator";
+TooltipIndicator.displayName = "TooltipIndicator"
 
-export default TooltipIndicator;
+export default TooltipIndicator

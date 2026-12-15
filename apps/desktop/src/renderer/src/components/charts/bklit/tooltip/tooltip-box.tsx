@@ -1,4 +1,4 @@
-"use client";
+"use client"
 
 import {
   AnimatePresence,
@@ -15,76 +15,76 @@ import {
   useReducedMotion,
   useReducedMotionConfig,
   useSpring,
-} from "motion/react";
-import type { RefObject } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { type SpringConfig, useChartConfig } from "../chart-config-context";
-import { chartCssVars, useChartPortalContainer } from "../chart-context";
+} from "motion/react"
+import type { RefObject } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
+import { createPortal, flushSync } from "react-dom"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { type SpringConfig, useChartConfig } from "../chart-config-context"
+import { chartCssVars, useChartPortalContainer } from "../chart-context"
 
 export interface TooltipBoxProps {
   /** X position in pixels (relative to container) */
-  x: number;
+  x: number
   /** Y position in pixels (relative to container) */
-  y: number;
+  y: number
   /** Whether the tooltip is visible */
-  visible: boolean;
+  visible: boolean
   /** Container ref for portal rendering */
-  containerRef: RefObject<HTMLDivElement | null>;
+  containerRef: RefObject<HTMLDivElement | null>
   /** Container width for flip detection */
-  containerWidth: number;
+  containerWidth: number
   /** Container height for bounds clamping */
-  containerHeight: number;
+  containerHeight: number
   /** Offset from the target position */
-  offset?: number;
+  offset?: number
   /** Custom class name */
-  className?: string;
+  className?: string
   /** Tooltip content */
-  children: React.ReactNode;
+  children: React.ReactNode
   /** Override left position (bypasses internal calculation) */
-  left?: number | ReturnType<typeof useSpring>;
+  left?: number | ReturnType<typeof useSpring>
   /** Override top position (bypasses internal calculation) */
-  top?: number | ReturnType<typeof useSpring>;
+  top?: number | ReturnType<typeof useSpring>
   /** Force flip direction (for custom positioning) */
-  flipped?: boolean;
+  flipped?: boolean
   /**
    * X (container px) that decides which side the panel opens on. Default: `x`.
    * Nearest-point hover passes the column x so every point in a column opens
    * on the same side (no flip — and entrance replay — between nearby points).
    */
-  flipX?: number;
+  flipX?: number
   /** Per-chart override; falls back to `ChartConfigProvider.tooltipBoxSpring`. */
-  springConfig?: SpringConfig;
+  springConfig?: SpringConfig
   /** Animate panel position with a spring. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /** Fade/scale the panel on show. Default: true */
-  entrance?: boolean;
+  entrance?: boolean
   /**
    * Fade the panel out when `visible` turns false (via `AnimatePresence`).
    * Requires `entrance`. Keep the box mounted and toggle `visible` (rather
    * than unmounting it) so the exit can play. Default: true
    */
-  exit?: boolean;
+  exit?: boolean
   /**
    * Replay the panel entrance when it flips sides. `false` springs the panel
    * across instead (used by nearest-point hover, where neighbouring points
    * can sit on either side of the flip line). Default: true
    */
-  replayOnFlip?: boolean;
+  replayOnFlip?: boolean
   /**
    * Tween the panel to its new size when the content grows or shrinks (e.g.
    * longer values, marker content). Off under reduced motion and when
    * `animate` or `entrance` is false. Default: true
    */
-  animateSize?: boolean;
+  animateSize?: boolean
   /** Inline styles for the inner tooltip panel. */
-  panelStyle?: React.CSSProperties;
+  panelStyle?: React.CSSProperties
   /**
    * Tooltip panel background color (CSS variable or color value).
    * Default: `var(--chart-tooltip-background)`.
    */
-  backgroundColor?: string;
+  backgroundColor?: string
 }
 
 /**
@@ -93,18 +93,17 @@ export interface TooltipBoxProps {
  * tokens (`border`, `--radius`) and Tailwind utilities.
  */
 export const TOOLTIP_PANEL_CLASS_NAME =
-  "relative min-w-[160px] rounded-xl border not-dark:bg-clip-padding text-chart-tooltip-foreground shadow-lg/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_rgb(0_0_0/0.04)] dark:before:shadow-[0_-1px_rgb(255_255_255/0.06)]";
+  "relative min-w-[160px] rounded-xl border not-dark:bg-clip-padding text-chart-tooltip-foreground shadow-lg/5 before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-xl)-1px)] before:shadow-[0_1px_rgb(0_0_0/0.04)] dark:before:shadow-[0_-1px_rgb(255_255_255/0.06)]"
 
 /** Clips content to the panel's inner radius without clipping the edge highlight. */
-export const TOOLTIP_PANEL_INNER_CLASS_NAME =
-  "overflow-hidden rounded-[calc(var(--radius-xl)-1px)]";
+export const TOOLTIP_PANEL_INNER_CLASS_NAME = "overflow-hidden rounded-[calc(var(--radius-xl)-1px)]"
 
 /** Panel scale/fade-in on show. */
 const PANEL_ENTRANCE_SPRING = {
   type: "spring",
   stiffness: 300,
   damping: 25,
-} as const;
+} as const
 
 /**
  * Panel size tween when its content grows or shrinks. Critically damped (no
@@ -115,48 +114,43 @@ const PANEL_SIZE_SPRING = {
   type: "spring",
   stiffness: 500,
   damping: 45,
-} as const;
+} as const
 
 /** Layout sizes (unaffected by transforms) of the panel and its clip box. */
 interface PanelSizes {
-  panelWidth: number;
-  panelHeight: number;
-  clipWidth: number;
-  clipHeight: number;
+  panelWidth: number
+  panelHeight: number
+  clipWidth: number
+  clipHeight: number
 }
 
-const mixNumber = (from: number, to: number, progress: number) =>
-  from + (to - from) * progress;
+const mixNumber = (from: number, to: number, progress: number) => from + (to - from) * progress
 
-function mixPanelSizes(
-  from: PanelSizes,
-  to: PanelSizes,
-  progress: number
-): PanelSizes {
+function mixPanelSizes(from: PanelSizes, to: PanelSizes, progress: number): PanelSizes {
   return {
     panelWidth: mixNumber(from.panelWidth, to.panelWidth, progress),
     panelHeight: mixNumber(from.panelHeight, to.panelHeight, progress),
     clipWidth: mixNumber(from.clipWidth, to.clipWidth, progress),
     clipHeight: mixNumber(from.clipHeight, to.clipHeight, progress),
-  };
+  }
 }
 
 /** One 60 Hz frame (ms). */
-const FRAME_MS = 1000 / 60;
+const FRAME_MS = 1000 / 60
 
 /** Observe border-box sizes (what `readBorderBox` reads). */
-const BORDER_BOX: ResizeObserverOptions = { box: "border-box" };
+const BORDER_BOX: ResizeObserverOptions = { box: "border-box" }
 
 const samePanelSizes = (a: PanelSizes, b: PanelSizes) =>
   a.panelWidth === b.panelWidth &&
   a.panelHeight === b.panelHeight &&
   a.clipWidth === b.clipWidth &&
-  a.clipHeight === b.clipHeight;
+  a.clipHeight === b.clipHeight
 
 /** Pixel radius from the computed top-left radius, or `null` (e.g. `%`). */
 function readPxRadius(element: HTMLElement): number | null {
-  const value = getComputedStyle(element).borderTopLeftRadius;
-  return value.endsWith("px") ? Number.parseFloat(value) : null;
+  const value = getComputedStyle(element).borderTopLeftRadius
+  return value.endsWith("px") ? Number.parseFloat(value) : null
 }
 
 /**
@@ -164,48 +158,47 @@ function readPxRadius(element: HTMLElement): number | null {
  * corners stay round while the box is scaled — Motion's own correction.
  */
 function correctedRadius(r: number, width: number, height: number): string {
-  const x = width === 0 ? 0 : (r / width) * 100;
-  const y = height === 0 ? 0 : (r / height) * 100;
-  return `${x}% / ${y}%`;
+  const x = width === 0 ? 0 : (r / width) * 100
+  const y = height === 0 ? 0 : (r / height) * 100
+  return `${x}% / ${y}%`
 }
 
-const ratio = (drawn: number, layout: number) =>
-  layout === 0 ? 1 : drawn / layout;
+const ratio = (drawn: number, layout: number) => (layout === 0 ? 1 : drawn / layout)
 
 interface PanelRadii {
-  panel: number | null;
-  clip: number | null;
-  panelInline: string;
-  clipInline: string;
+  panel: number | null
+  clip: number | null
+  panelInline: string
+  clipInline: string
 }
 
 /** Border-box layout size (fractional, unaffected by transforms). */
 function readBorderBox(element: HTMLElement): [number, number] {
-  const style = getComputedStyle(element);
-  let width = Number.parseFloat(style.width);
-  let height = Number.parseFloat(style.height);
+  const style = getComputedStyle(element)
+  let width = Number.parseFloat(style.width)
+  let height = Number.parseFloat(style.height)
   if (!(Number.isFinite(width) && Number.isFinite(height))) {
-    return [element.offsetWidth, element.offsetHeight];
+    return [element.offsetWidth, element.offsetHeight]
   }
   if (style.boxSizing !== "border-box") {
     width +=
       Number.parseFloat(style.paddingLeft) +
       Number.parseFloat(style.paddingRight) +
       Number.parseFloat(style.borderLeftWidth) +
-      Number.parseFloat(style.borderRightWidth);
+      Number.parseFloat(style.borderRightWidth)
     height +=
       Number.parseFloat(style.paddingTop) +
       Number.parseFloat(style.paddingBottom) +
       Number.parseFloat(style.borderTopWidth) +
-      Number.parseFloat(style.borderBottomWidth);
+      Number.parseFloat(style.borderBottomWidth)
   }
-  return [width, height];
+  return [width, height]
 }
 
 function readPanelSizes(panel: HTMLElement, clip: HTMLElement): PanelSizes {
-  const [panelWidth, panelHeight] = readBorderBox(panel);
-  const [clipWidth, clipHeight] = readBorderBox(clip);
-  return { panelWidth, panelHeight, clipWidth, clipHeight };
+  const [panelWidth, panelHeight] = readBorderBox(panel)
+  const [clipWidth, clipHeight] = readBorderBox(clip)
+  return { panelWidth, panelHeight, clipWidth, clipHeight }
 }
 
 /**
@@ -214,43 +207,28 @@ function readPanelSizes(panel: HTMLElement, clip: HTMLElement): PanelSizes {
  * scaled to its own drawn size, the content counter-scaled to 1.
  */
 function drawPanelTween(
-  {
-    panel,
-    clip,
-    content,
-  }: { panel: HTMLElement; clip: HTMLElement; content: HTMLElement },
+  { panel, clip, content }: { panel: HTMLElement; clip: HTMLElement; content: HTMLElement },
   radii: PanelRadii,
   from: PanelSizes,
   target: PanelSizes,
-  progress: number
+  progress: number,
 ) {
-  const drawn = mixPanelSizes(from, target, progress);
-  const scaleX = ratio(drawn.panelWidth, target.panelWidth);
-  const scaleY = ratio(drawn.panelHeight, target.panelHeight);
-  const clipScaleX = ratio(drawn.clipWidth, target.clipWidth);
-  const clipScaleY = ratio(drawn.clipHeight, target.clipHeight);
-  panel.style.transform = `scale(${scaleX}, ${scaleY})`;
-  const offsetX = clip.offsetLeft / scaleX - clip.offsetLeft;
-  const offsetY = clip.offsetTop / scaleY - clip.offsetTop;
-  const translate =
-    offsetX || offsetY ? `translate3d(${offsetX}px, ${offsetY}px, 0px) ` : "";
-  clip.style.transform = `${translate}scale(${clipScaleX / scaleX}, ${
-    clipScaleY / scaleY
-  })`;
-  content.style.transform = `scale(${1 / clipScaleX}, ${1 / clipScaleY})`;
+  const drawn = mixPanelSizes(from, target, progress)
+  const scaleX = ratio(drawn.panelWidth, target.panelWidth)
+  const scaleY = ratio(drawn.panelHeight, target.panelHeight)
+  const clipScaleX = ratio(drawn.clipWidth, target.clipWidth)
+  const clipScaleY = ratio(drawn.clipHeight, target.clipHeight)
+  panel.style.transform = `scale(${scaleX}, ${scaleY})`
+  const offsetX = clip.offsetLeft / scaleX - clip.offsetLeft
+  const offsetY = clip.offsetTop / scaleY - clip.offsetTop
+  const translate = offsetX || offsetY ? `translate3d(${offsetX}px, ${offsetY}px, 0px) ` : ""
+  clip.style.transform = `${translate}scale(${clipScaleX / scaleX}, ${clipScaleY / scaleY})`
+  content.style.transform = `scale(${1 / clipScaleX}, ${1 / clipScaleY})`
   if (radii.panel !== null) {
-    panel.style.borderRadius = correctedRadius(
-      radii.panel,
-      drawn.panelWidth,
-      drawn.panelHeight
-    );
+    panel.style.borderRadius = correctedRadius(radii.panel, drawn.panelWidth, drawn.panelHeight)
   }
   if (radii.clip !== null) {
-    clip.style.borderRadius = correctedRadius(
-      radii.clip,
-      drawn.clipWidth,
-      drawn.clipHeight
-    );
+    clip.style.borderRadius = correctedRadius(radii.clip, drawn.clipWidth, drawn.clipHeight)
   }
 }
 
@@ -280,71 +258,70 @@ function usePanelSizeTween(
   panelRef: RefObject<HTMLDivElement | null>,
   clipRef: RefObject<HTMLDivElement | null>,
   contentRef: RefObject<HTMLDivElement | null>,
-  enabled: boolean
+  enabled: boolean,
 ) {
-  const checkRef = useRef<(() => void) | null>(null);
+  const checkRef = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const clip = clipRef.current;
-    const content = contentRef.current;
+    const panel = panelRef.current
+    const clip = clipRef.current
+    const content = contentRef.current
     if (!(enabled && panel && clip && content)) {
-      return;
+      return
     }
 
-    const observing = typeof ResizeObserver !== "undefined";
-    let target = readPanelSizes(panel, clip);
-    let from: PanelSizes | null = null;
-    let progress = 1;
-    let controls: AnimationPlaybackControls | undefined;
-    let pendingStart: Process | undefined;
+    const observing = typeof ResizeObserver !== "undefined"
+    let target = readPanelSizes(panel, clip)
+    let from: PanelSizes | null = null
+    let progress = 1
+    let controls: AnimationPlaybackControls | undefined
+    let pendingStart: Process | undefined
     // Read when a tween starts; the inline values are restored when it ends.
-    let radii: PanelRadii | null = null;
+    let radii: PanelRadii | null = null
 
     const stop = () => {
       if (pendingStart) {
-        cancelFrame(pendingStart);
-        pendingStart = undefined;
+        cancelFrame(pendingStart)
+        pendingStart = undefined
       }
-      controls?.stop();
-      controls = undefined;
-    };
+      controls?.stop()
+      controls = undefined
+    }
 
     const reset = () => {
-      panel.style.transform = "";
-      clip.style.transform = "";
-      content.style.transform = "";
+      panel.style.transform = ""
+      clip.style.transform = ""
+      content.style.transform = ""
       if (radii) {
-        panel.style.borderRadius = radii.panelInline;
-        clip.style.borderRadius = radii.clipInline;
-        radii = null;
+        panel.style.borderRadius = radii.panelInline
+        clip.style.borderRadius = radii.clipInline
+        radii = null
       }
-    };
+    }
 
     const draw = (latest: number) => {
-      progress = latest;
+      progress = latest
       if (from && radii) {
-        drawPanelTween({ panel, clip, content }, radii, from, target, latest);
+        drawPanelTween({ panel, clip, content }, radii, from, target, latest)
       }
-    };
+    }
 
     const check = () => {
-      const next = readPanelSizes(panel, clip);
+      const next = readPanelSizes(panel, clip)
       if (samePanelSizes(next, target)) {
-        return;
+        return
       }
-      from =
-        from && progress < 1 ? mixPanelSizes(from, target, progress) : target;
-      target = next;
-      stop();
+      from = from && progress < 1 ? mixPanelSizes(from, target, progress) : target
+      target = next
+      stop()
       radii ??= {
         panel: readPxRadius(panel),
         clip: readPxRadius(clip),
         panelInline: panel.style.borderRadius,
         clipInline: clip.style.borderRadius,
-      };
+      }
       // This frame draws the old size; the spring starts on the next one.
-      draw(0);
+      draw(0)
       const startTween = (elapsed: number) => {
         controls = animate(0, 1000, {
           ...PANEL_SIZE_SPRING,
@@ -352,55 +329,55 @@ function usePanelSizeTween(
           velocity: 0,
           onUpdate: (latest) => draw(latest / 1000),
           onComplete: () => {
-            progress = 1;
-            from = null;
-            controls = undefined;
-            reset();
+            progress = 1
+            from = null
+            controls = undefined
+            reset()
           },
-        });
-      };
+        })
+      }
       // The observer reports after this frame's Motion batch: date the spring
       // from that batch, as if it had started in it (t = 0 is this frame).
       // No batch ran this frame: start now, which still ticks next frame.
       if (observing) {
-        const sinceFrame = performance.now() - frameData.timestamp;
-        startTween(sinceFrame >= 0 && sinceFrame < FRAME_MS ? sinceFrame : 0);
-        return;
+        const sinceFrame = performance.now() - frameData.timestamp
+        startTween(sinceFrame >= 0 && sinceFrame < FRAME_MS ? sinceFrame : 0)
+        return
       }
       pendingStart = frame.update(() => {
-        pendingStart = undefined;
-        startTween(0);
-      });
-    };
+        pendingStart = undefined
+        startTween(0)
+      })
+    }
 
     if (!observing) {
-      checkRef.current = check;
+      checkRef.current = check
       return () => {
-        checkRef.current = null;
-        stop();
-        reset();
-      };
+        checkRef.current = null
+        stop()
+        reset()
+      }
     }
     // Size changes are read after layout, before paint — never forcing a
     // layout per render — so the old size is drawn in the frame the new
     // layout first shows.
-    const observer = new ResizeObserver(check);
-    observer.observe(panel, BORDER_BOX);
-    observer.observe(clip, BORDER_BOX);
+    const observer = new ResizeObserver(check)
+    observer.observe(panel, BORDER_BOX)
+    observer.observe(clip, BORDER_BOX)
     return () => {
-      observer.disconnect();
-      stop();
-      reset();
-    };
-  }, [panelRef, clipRef, contentRef, enabled]);
+      observer.disconnect()
+      stop()
+      reset()
+    }
+  }, [panelRef, clipRef, contentRef, enabled])
 
   // No `ResizeObserver`: measure after every render (new content) instead.
   useLayoutEffect(() => {
-    checkRef.current?.();
-  });
+    checkRef.current?.()
+  })
 }
 
-const ORIGIN_TOP_LEFT: React.CSSProperties = { transformOrigin: "0 0" };
+const ORIGIN_TOP_LEFT: React.CSSProperties = { transformOrigin: "0 0" }
 
 /**
  * The tooltip panel: an entrance wrapper (scale/slide pivoting on
@@ -428,25 +405,20 @@ export function TooltipPanel({
   style,
   children,
 }: {
-  animateSize: boolean;
+  animateSize: boolean
   /** Entrance scale/slide start, or `false` to only fade in. */
-  entrance: { scale: number; x?: number } | false;
-  transformOrigin: string;
-  className: string;
-  style: React.CSSProperties;
-  children: React.ReactNode;
+  entrance: { scale: number; x?: number } | false
+  transformOrigin: string
+  className: string
+  style: React.CSSProperties
+  children: React.ReactNode
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const clipRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null)
+  const clipRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   // `MotionConfig reducedMotion` made Motion's layout tween instant.
-  const reducedMotionConfig = useReducedMotionConfig() === true;
-  usePanelSizeTween(
-    panelRef,
-    clipRef,
-    contentRef,
-    animateSize && !reducedMotionConfig
-  );
+  const reducedMotionConfig = useReducedMotionConfig() === true
+  usePanelSizeTween(panelRef, clipRef, contentRef, animateSize && !reducedMotionConfig)
 
   return (
     <m.div
@@ -464,35 +436,27 @@ export function TooltipPanel({
         style={{ ...style, ...ORIGIN_TOP_LEFT }}
         transition={PANEL_ENTRANCE_SPRING}
       >
-        <div
-          className={TOOLTIP_PANEL_INNER_CLASS_NAME}
-          ref={clipRef}
-          style={ORIGIN_TOP_LEFT}
-        >
+        <div className={TOOLTIP_PANEL_INNER_CLASS_NAME} ref={clipRef} style={ORIGIN_TOP_LEFT}>
           <div ref={contentRef} style={ORIGIN_TOP_LEFT}>
             {children}
           </div>
         </div>
       </m.div>
     </m.div>
-  );
+  )
 }
 
 /** Spring to `value`, or jump there (no animation) when `snap`. */
-function moveTo(
-  spring: MotionValue<number>,
-  value: number,
-  snap: boolean
-): void {
+function moveTo(spring: MotionValue<number>, value: number, snap: boolean): void {
   if (snap) {
-    spring.jump(value);
+    spring.jump(value)
   } else {
-    spring.set(value);
+    spring.set(value)
   }
 }
 
-const DEFAULT_TOOLTIP_WIDTH = 180;
-const DEFAULT_TOOLTIP_HEIGHT = 80;
+const DEFAULT_TOOLTIP_WIDTH = 180
+const DEFAULT_TOOLTIP_HEIGHT = 80
 
 /**
  * Stores the box's layout size (`offsetWidth` / `offsetHeight`, unaffected by
@@ -502,19 +466,18 @@ const DEFAULT_TOOLTIP_HEIGHT = 80;
 function readPanelBoxSize(
   el: HTMLElement,
   widthRef: { current: number },
-  heightRef: { current: number }
+  heightRef: { current: number },
 ): boolean {
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  const changed =
-    (w > 0 && w !== widthRef.current) || (h > 0 && h !== heightRef.current);
+  const w = el.offsetWidth
+  const h = el.offsetHeight
+  const changed = (w > 0 && w !== widthRef.current) || (h > 0 && h !== heightRef.current)
   if (w > 0) {
-    widthRef.current = w;
+    widthRef.current = w
   }
   if (h > 0) {
-    heightRef.current = h;
+    heightRef.current = h
   }
-  return changed;
+  return changed
 }
 
 /** Panel position beside the cursor: flips left near the right edge and is
@@ -529,36 +492,33 @@ function resolveTooltipTarget({
   containerWidth,
   containerHeight,
 }: {
-  x: number;
-  flipX?: number;
-  y: number;
-  width: number;
-  height: number;
-  offset: number;
-  containerWidth: number;
-  containerHeight: number;
+  x: number
+  flipX?: number
+  y: number
+  width: number
+  height: number
+  offset: number
+  containerWidth: number
+  containerHeight: number
 }) {
-  const flipped = flipX + width + offset > containerWidth;
+  const flipped = flipX + width + offset > containerWidth
   return {
     flipped,
     left: flipped ? x - offset - width : x + offset,
-    top: Math.max(
-      offset,
-      Math.min(y - height / 2, containerHeight - height - offset)
-    ),
-  };
+    top: Math.max(offset, Math.min(y - height / 2, containerHeight - height - offset)),
+  }
 }
 
 // Inner-only-on-visible so `useSpring` initializes at the cursor's actual x/y
 // instead of (0, 0) on first hover.
 export function TooltipBox(props: TooltipBoxProps) {
-  const container = useChartPortalContainer(props.containerRef);
+  const container = useChartPortalContainer(props.containerRef)
   if (!container) {
-    return null;
+    return null
   }
   const inner = props.visible ? (
     <TooltipBoxInner {...props} container={container} key="tooltip-box" />
-  ) : null;
+  ) : null
   // Own feature scope: the box also renders outside chart roots.
   return (
     <LazyMotion features={domAnimation}>
@@ -568,7 +528,7 @@ export function TooltipBox(props: TooltipBoxProps) {
         inner
       )}
     </LazyMotion>
-  );
+  )
 }
 
 function TooltipBoxInner({
@@ -593,24 +553,24 @@ function TooltipBoxInner({
   backgroundColor = chartCssVars.tooltipBackground,
   container,
 }: Omit<TooltipBoxProps, "visible" | "containerRef"> & {
-  container: HTMLElement;
+  container: HTMLElement
 }) {
-  const { tooltipBoxSpring } = useChartConfig();
+  const { tooltipBoxSpring } = useChartConfig()
   // Reduced motion: position jumps instead of springing and the panel skips
   // its scale/slide; opacity fades are kept.
-  const reducedMotion = useReducedMotion() === true;
-  const effectiveSpring = springConfig ?? tooltipBoxSpring;
+  const reducedMotion = useReducedMotion() === true
+  const effectiveSpring = springConfig ?? tooltipBoxSpring
 
-  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null)
   // Last measured panel size (flip and clamp are computed from it).
-  const tooltipWidthRef = useRef(DEFAULT_TOOLTIP_WIDTH);
-  const tooltipHeightRef = useRef(DEFAULT_TOOLTIP_HEIGHT);
+  const tooltipWidthRef = useRef(DEFAULT_TOOLTIP_WIDTH)
+  const tooltipHeightRef = useRef(DEFAULT_TOOLTIP_HEIGHT)
   // Non-animated position: React only renders the mount position; the layout
   // effect below writes later positions straight to the element, so each
   // pointer move costs one render instead of render + sync re-render.
-  const [staticPosition] = useState(() => ({ left: x, top: y }));
+  const [staticPosition] = useState(() => ({ left: x, top: y }))
   // First measured position jumps (no spring from the estimated size).
-  const hasPositionedRef = useRef(false);
+  const hasPositionedRef = useRef(false)
 
   // Flip side + replay key for the panel entrance. Seeded from the default
   // size (the inner box mounts fresh on every show); refined from the measured
@@ -618,8 +578,8 @@ function TooltipBoxInner({
   const [flip, setFlip] = useState(() => ({
     flipped: (flipX ?? x) + DEFAULT_TOOLTIP_WIDTH + offset > containerWidth,
     key: 0,
-  }));
-  const shouldFlipX = flip.flipped;
+  }))
+  const shouldFlipX = flip.flipped
 
   const [initialTarget] = useState(() =>
     resolveTooltipTarget({
@@ -631,27 +591,27 @@ function TooltipBoxInner({
       offset,
       containerWidth,
       containerHeight,
-    })
-  );
-  const animatedLeft = useSpring(initialTarget.left, effectiveSpring);
-  const animatedTop = useSpring(initialTarget.top, effectiveSpring);
+    }),
+  )
+  const animatedLeft = useSpring(initialTarget.left, effectiveSpring)
+  const animatedTop = useSpring(initialTarget.top, effectiveSpring)
 
   // Re-places the panel for the latest props; set by the layout effect below
   // and called by the size observer when the panel resizes.
-  const placeRef = useRef<((fromObserver: boolean) => void) | null>(null);
+  const placeRef = useRef<((fromObserver: boolean) => void) | null>(null)
   // The size is read synchronously once, on show. After that a
   // `ResizeObserver` reports changes after layout (before paint), so a
   // pointer move never forces a layout just to measure the panel.
-  const sizeObservedRef = useRef(false);
+  const sizeObservedRef = useRef(false)
 
   useLayoutEffect(() => {
-    const el = tooltipRef.current;
+    const el = tooltipRef.current
     if (!el) {
-      return;
+      return
     }
     if (!sizeObservedRef.current) {
-      readPanelBoxSize(el, tooltipWidthRef, tooltipHeightRef);
-      sizeObservedRef.current = typeof ResizeObserver !== "undefined";
+      readPanelBoxSize(el, tooltipWidthRef, tooltipHeightRef)
+      sizeObservedRef.current = typeof ResizeObserver !== "undefined"
     }
     const place = (fromObserver: boolean) => {
       const target = resolveTooltipTarget({
@@ -663,44 +623,42 @@ function TooltipBoxInner({
         offset,
         containerWidth,
         containerHeight,
-      });
+      })
       const updateFlip = () =>
         setFlip((prev) =>
-          prev.flipped === target.flipped
-            ? prev
-            : { flipped: target.flipped, key: prev.key + 1 }
-        );
+          prev.flipped === target.flipped ? prev : { flipped: target.flipped, key: prev.key + 1 },
+        )
       // The observer runs outside React: commit a side change before paint,
       // as the update from this layout effect would.
       if (fromObserver) {
-        flushSync(updateFlip);
+        flushSync(updateFlip)
       } else {
-        updateFlip();
+        updateFlip()
       }
-      const tx = target.left;
-      const ty = target.top;
+      const tx = target.left
+      const ty = target.top
       if (!animate) {
-        const left = `${tx}px`;
-        const top = `${ty}px`;
+        const left = `${tx}px`
+        const top = `${ty}px`
         if (el.style.left !== left) {
-          el.style.left = left;
+          el.style.left = left
         }
         if (el.style.top !== top) {
-          el.style.top = top;
+          el.style.top = top
         }
-        return;
+        return
       }
-      const snap = reducedMotion || !hasPositionedRef.current;
-      hasPositionedRef.current = true;
+      const snap = reducedMotion || !hasPositionedRef.current
+      hasPositionedRef.current = true
       if (leftOverride === undefined) {
-        moveTo(animatedLeft, tx, snap);
+        moveTo(animatedLeft, tx, snap)
       }
       if (topOverride === undefined) {
-        moveTo(animatedTop, ty, snap);
+        moveTo(animatedTop, ty, snap)
       }
-    };
-    placeRef.current = place;
-    place(false);
+    }
+    placeRef.current = place
+    place(false)
   }, [
     x,
     flipX,
@@ -714,46 +672,43 @@ function TooltipBoxInner({
     animatedLeft,
     animatedTop,
     reducedMotion,
-  ]);
+  ])
 
   // Content changes resize the panel: re-place it from the new size. The
   // callback runs after layout, so reading the size there is free.
   useLayoutEffect(() => {
-    const el = tooltipRef.current;
+    const el = tooltipRef.current
     if (!el || typeof ResizeObserver === "undefined") {
-      return;
+      return
     }
     const observer = new ResizeObserver(() => {
       if (readPanelBoxSize(el, tooltipWidthRef, tooltipHeightRef)) {
-        placeRef.current?.(true);
+        placeRef.current?.(true)
       }
-    });
-    observer.observe(el, BORDER_BOX);
-    return () => observer.disconnect();
-  }, []);
+    })
+    observer.observe(el, BORDER_BOX)
+    return () => observer.disconnect()
+  }, [])
 
-  const flipKey = replayOnFlip ? flip.key : 0;
+  const flipKey = replayOnFlip ? flip.key : 0
 
-  const finalLeft = animate
-    ? (leftOverride ?? animatedLeft)
-    : staticPosition.left;
-  const finalTop = animate ? (topOverride ?? animatedTop) : staticPosition.top;
-  const isFlipped = flippedOverride ?? shouldFlipX;
-  const transformOrigin = isFlipped ? "right top" : "left top";
+  const finalLeft = animate ? (leftOverride ?? animatedLeft) : staticPosition.left
+  const finalTop = animate ? (topOverride ?? animatedTop) : staticPosition.top
+  const isFlipped = flippedOverride ?? shouldFlipX
+  const transformOrigin = isFlipped ? "right top" : "left top"
 
   // Internal classes only (no caller className): no tailwind-merge needed.
   const panelClassName = `${TOOLTIP_PANEL_CLASS_NAME}${
-    panelStyle?.backgroundColor === undefined &&
-    backgroundColor === chartCssVars.tooltipBackground
+    panelStyle?.backgroundColor === undefined && backgroundColor === chartCssVars.tooltipBackground
       ? " bg-chart-tooltip-background"
       : ""
-  }${panelStyle?.backdropFilter === undefined ? " backdrop-blur-md" : ""}`;
+  }${panelStyle?.backdropFilter === undefined ? " backdrop-blur-md" : ""}`
   const panelStyleResolved = {
     ...(panelStyle?.backgroundColor === undefined && {
       backgroundColor,
     }),
     ...panelStyle,
-  };
+  }
 
   if (!entrance) {
     return createPortal(
@@ -771,8 +726,8 @@ function TooltipBoxInner({
           <div className={TOOLTIP_PANEL_INNER_CLASS_NAME}>{children}</div>
         </div>
       </div>,
-      container
-    );
+      container,
+    )
   }
 
   return createPortal(
@@ -791,9 +746,7 @@ function TooltipBoxInner({
         // layout animation would read as a move, and "no motion" means none.
         animateSize={animateSize && animate && !reducedMotion}
         className={panelClassName}
-        entrance={
-          reducedMotion ? false : { scale: 0.85, x: isFlipped ? 20 : -20 }
-        }
+        entrance={reducedMotion ? false : { scale: 0.85, x: isFlipped ? 20 : -20 }}
         key={flipKey}
         style={panelStyleResolved}
         transformOrigin={transformOrigin}
@@ -801,10 +754,10 @@ function TooltipBoxInner({
         {children}
       </TooltipPanel>
     </m.div>,
-    container
-  );
+    container,
+  )
 }
 
-TooltipBox.displayName = "TooltipBox";
+TooltipBox.displayName = "TooltipBox"
 
-export default TooltipBox;
+export default TooltipBox

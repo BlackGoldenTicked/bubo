@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { type MotionValue, m } from "motion/react";
-import { type RefObject, useId, useLayoutEffect, useRef } from "react";
+import { type MotionValue, m } from "motion/react"
+import { type RefObject, useId, useLayoutEffect, useRef } from "react"
 
 // Hover-highlight overlay: re-strokes the base path `d`, clipped to a vertical
 // band whose x/width spring to track the hovered point, so only the segment
@@ -12,31 +12,31 @@ import { type RefObject, useId, useLayoutEffect, useRef } from "react";
 /** Soft glow behind the highlight segment: a blurred copy of its stroke. */
 export interface HighlightSegmentGlow {
   /** `url(#…)` reference to an `feGaussianBlur` filter. */
-  filter: string;
-  opacity: number;
-  strokeWidth: number;
+  filter: string
+  opacity: number
+  strokeWidth: number
 }
 
 export interface HighlightSegmentProps {
   /** Ref to the rendered base stroke `<path>` — its `d` is re-used verbatim. */
-  pathRef: RefObject<SVGPathElement | null>;
+  pathRef: RefObject<SVGPathElement | null>
   /** Whether to render (caller gates on showHighlight + active + loaded). */
-  visible: boolean;
-  stroke: string;
-  strokeWidth: number;
+  visible: boolean
+  stroke: string
+  strokeWidth: number
   /** Plot height — the clip band spans it fully. */
-  height: number;
+  height: number
   /** Spring-eased left edge of the clip band (px). */
-  x: MotionValue<number>;
+  x: MotionValue<number>
   /** Spring-eased width of the clip band (px). */
-  width: MotionValue<number>;
+  width: MotionValue<number>
   /**
    * Soft ends: fade the segment in / out over this percentage (0–50) of the
    * band width at each side, via a mask. `0` = hard-edged clip. Default: 0
    */
-  fadeLength?: number;
+  fadeLength?: number
   /** Optional glow drawn behind the segment, inside the same band. */
-  glow?: HighlightSegmentGlow;
+  glow?: HighlightSegmentGlow
 }
 
 export function HighlightSegment({
@@ -50,18 +50,18 @@ export function HighlightSegment({
   fadeLength = 0,
   glow,
 }: HighlightSegmentProps) {
-  const bandId = useId();
-  const fadeId = `${bandId}-fade`;
-  const highlightRef = useRef<SVGPathElement>(null);
-  const glowRef = useRef<SVGPathElement>(null);
+  const bandId = useId()
+  const fadeId = `${bandId}-fade`
+  const highlightRef = useRef<SVGPathElement>(null)
+  const glowRef = useRef<SVGPathElement>(null)
 
   // Last `d` written, and the elements it was written to (they remount when
   // the band hides / the glow toggles).
   const appliedRef = useRef<{
-    d: string;
-    highlight: SVGPathElement | null;
-    glow: SVGPathElement | null;
-  } | null>(null);
+    d: string
+    highlight: SVGPathElement | null
+    glow: SVGPathElement | null
+  } | null>(null)
 
   // Copy the base stroke's `d` after commit (before paint) instead of reading
   // `pathRef.current` during render — same frame, and it picks up the base
@@ -70,34 +70,34 @@ export function HighlightSegment({
   // target elements changed: re-setting a long `d` re-parses the path.
   useLayoutEffect(() => {
     if (!visible) {
-      return;
+      return
     }
-    const d = pathRef.current?.getAttribute("d") || "";
-    const highlight = highlightRef.current;
-    const glowPath = glowRef.current;
-    const applied = appliedRef.current;
+    const d = pathRef.current?.getAttribute("d") || ""
+    const highlight = highlightRef.current
+    const glowPath = glowRef.current
+    const applied = appliedRef.current
     if (
       applied &&
       applied.d === d &&
       applied.highlight === highlight &&
       applied.glow === glowPath
     ) {
-      return;
+      return
     }
-    highlight?.setAttribute("d", d);
-    glowPath?.setAttribute("d", d);
-    appliedRef.current = { d, highlight, glow: glowPath };
-  });
+    highlight?.setAttribute("d", d)
+    glowPath?.setAttribute("d", d)
+    appliedRef.current = { d, highlight, glow: glowPath }
+  })
 
   if (!visible) {
-    return null;
+    return null
   }
 
-  const fade = Math.min(50, Math.max(0, fadeLength));
-  const soft = fade > 0;
+  const fade = Math.min(50, Math.max(0, fadeLength))
+  const soft = fade > 0
   // Bleed by the widest stroke so a stroke at the min/max value keeps its
   // full width (and the glow isn't cropped vertically).
-  const bleed = Math.max(strokeWidth, glow ? glow.strokeWidth * 2 : 0);
+  const bleed = Math.max(strokeWidth, glow ? glow.strokeWidth * 2 : 0)
   const band = (
     <m.rect
       fill={soft ? `url(#${fadeId})` : undefined}
@@ -106,7 +106,7 @@ export function HighlightSegment({
       x={x}
       y={-bleed}
     />
-  );
+  )
 
   return (
     <>
@@ -166,9 +166,9 @@ export function HighlightSegment({
         />
       </m.g>
     </>
-  );
+  )
 }
 
-HighlightSegment.displayName = "HighlightSegment";
+HighlightSegment.displayName = "HighlightSegment"
 
-export default HighlightSegment;
+export default HighlightSegment

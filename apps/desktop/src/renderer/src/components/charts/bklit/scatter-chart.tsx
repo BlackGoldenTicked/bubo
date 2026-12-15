@@ -1,127 +1,118 @@
-"use client";
+"use client"
 
-import type { Transition } from "motion/react";
-import { domAnimation, LazyMotion } from "motion/react";
-import {
-  Children,
-  isValidElement,
-  type ReactNode,
-  useMemo,
-  useRef,
-} from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation";
+import type { Transition } from "motion/react"
+import { domAnimation, LazyMotion } from "motion/react"
+import { Children, isValidElement, type ReactNode, useMemo, useRef } from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation"
 import {
   defaultScatterColors,
   isNonSeriesChartChild,
   type LineConfig,
   type Margin,
   useStableMargin,
-} from "./chart-context";
-import { useElementSize } from "./chart-parent-size";
-import type { ChartPhase } from "./chart-phase";
-import { Scatter, type ScatterProps } from "./scatter";
-import { ScatterChartInner } from "./scatter-chart-shell";
+} from "./chart-context"
+import { useElementSize } from "./chart-parent-size"
+import type { ChartPhase } from "./chart-phase"
+import { Scatter, type ScatterProps } from "./scatter"
+import { ScatterChartInner } from "./scatter-chart-shell"
 import {
   type ResolvedScatterJitterConfig,
   resolveScatterJitterConfig,
   type ScatterJitter,
-} from "./scatter-jitter";
+} from "./scatter-jitter"
 
 export interface ScatterChartProps {
   /** Data array — each item should have a date field and numeric values */
-  data: Record<string, unknown>[];
+  data: Record<string, unknown>[]
   /** Key in data for the x-axis (date). Default: "date" */
-  xDataKey?: string;
+  xDataKey?: string
   /** Chart margins */
-  margin?: Partial<Margin>;
+  margin?: Partial<Margin>
   /** Animation duration in milliseconds. Default: 1100 */
-  animationDuration?: number;
+  animationDuration?: number
   /** CSS easing for clip-reveal. Default: cubic-bezier(0.85, 0, 0.15, 1) */
-  animationEasing?: string;
-  enterTransition?: Transition;
-  revealSignature?: string;
+  animationEasing?: string
+  enterTransition?: Transition
+  revealSignature?: string
   /** Aspect ratio as "width / height". Default: "2 / 1" */
-  aspectRatio?: string;
+  aspectRatio?: string
   /** Additional class name for the container */
-  className?: string;
+  className?: string
   /** Child components (Scatter, Grid, ChartTooltip, XAxis, etc.) */
-  children: ReactNode;
+  children: ReactNode
   /**
    * Spread points that share an x value (strip plot). Offsets are deterministic
    * (seeded), so points never jump between renders; tooltips show the original
    * values. `true` = `0.35` band steps horizontally. Default: off
    */
-  jitter?: ScatterJitter;
+  jitter?: ScatterJitter
   /**
    * Format x-axis tick and date-pill labels, e.g. short month names for
    * monthly data. Hoist or memoize it to avoid recomputing labels. Default: "Jan 1"
    */
-  formatXLabel?: (date: Date) => string;
-  onPhaseChange?: (phase: ChartPhase) => void;
+  formatXLabel?: (date: Date) => string
+  onPhaseChange?: (phase: ChartPhase) => void
 }
 
-const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 };
+const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 }
 
 function extractScatterConfigs(children: ReactNode): LineConfig[] {
-  const configs: LineConfig[] = [];
-  let seriesIndex = 0;
+  const configs: LineConfig[] = []
+  let seriesIndex = 0
 
   Children.forEach(children, (child) => {
     if (!isValidElement(child)) {
-      return;
+      return
     }
 
     const childType = child.type as {
-      displayName?: string;
-      name?: string;
-    };
+      displayName?: string
+      name?: string
+    }
     const componentName =
-      typeof child.type === "function"
-        ? childType.displayName || childType.name || ""
-        : "";
+      typeof child.type === "function" ? childType.displayName || childType.name || "" : ""
 
-    const props = child.props as ScatterProps | undefined;
+    const props = child.props as ScatterProps | undefined
     const isScatterComponent =
       componentName === "Scatter" ||
       child.type === Scatter ||
       (props &&
         typeof props.dataKey === "string" &&
         props.dataKey.length > 0 &&
-        !isNonSeriesChartChild(child));
+        !isNonSeriesChartChild(child))
 
     if (isScatterComponent && props?.dataKey) {
       const seriesColor =
-        defaultScatterColors[seriesIndex % defaultScatterColors.length] ??
-        defaultScatterColors[0];
+        defaultScatterColors[seriesIndex % defaultScatterColors.length] ?? defaultScatterColors[0]
       configs.push({
         dataKey: props.dataKey,
         stroke: props.fill || props.stroke || seriesColor,
         strokeWidth: props.radius ?? 5,
         yAxisId: props.yAxisId,
-      });
-      seriesIndex += 1;
+      })
+      seriesIndex += 1
     }
-  });
+  })
 
-  return configs;
+  return configs
 }
 
 interface ChartInnerProps {
-  width: number;
-  height: number;
-  data: Record<string, unknown>[];
-  xDataKey: string;
-  margin: Margin;
-  animationDuration: number;
-  animationEasing?: string;
-  enterTransition?: Transition;
-  revealSignature?: string;
-  children: ReactNode;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  jitter: ResolvedScatterJitterConfig | null;
-  formatXLabel?: (date: Date) => string;
-  onPhaseChange?: (phase: ChartPhase) => void;
+  width: number
+  height: number
+  data: Record<string, unknown>[]
+  xDataKey: string
+  margin: Margin
+  animationDuration: number
+  animationEasing?: string
+  enterTransition?: Transition
+  revealSignature?: string
+  children: ReactNode
+  containerRef: React.RefObject<HTMLDivElement | null>
+  jitter: ResolvedScatterJitterConfig | null
+  formatXLabel?: (date: Date) => string
+  onPhaseChange?: (phase: ChartPhase) => void
 }
 
 function ChartInner({
@@ -142,14 +133,8 @@ function ChartInner({
 }: ChartInnerProps) {
   // Keyed by a string signature so new `children` identities (every parent
   // render) keep the same `lines` reference and skip the scale work.
-  const linesSignature = useMemo(
-    () => JSON.stringify(extractScatterConfigs(children)),
-    [children]
-  );
-  const lines = useMemo(
-    () => JSON.parse(linesSignature) as LineConfig[],
-    [linesSignature]
-  );
+  const linesSignature = useMemo(() => JSON.stringify(extractScatterConfigs(children)), [children])
+  const lines = useMemo(() => JSON.parse(linesSignature) as LineConfig[], [linesSignature])
 
   return (
     <ScatterChartInner
@@ -170,7 +155,7 @@ function ChartInner({
     >
       {children}
     </ScatterChartInner>
-  );
+  )
 }
 
 export function ScatterChart({
@@ -188,19 +173,19 @@ export function ScatterChart({
   formatXLabel,
   onPhaseChange,
 }: ScatterChartProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp });
-  const { width, height } = useElementSize(containerRef, 10);
+  const containerRef = useRef<HTMLDivElement>(null)
+  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp })
+  const { width, height } = useElementSize(containerRef, 10)
   // Memo on primitives so inline `jitter={{ ... }}` objects stay stable.
-  const resolvedJitter = resolveScatterJitterConfig(jitterProp);
-  const hasJitter = resolvedJitter !== null;
-  const jitterX = resolvedJitter?.x ?? 0;
-  const jitterY = resolvedJitter?.y ?? 0;
-  const jitterSeed = resolvedJitter?.seed ?? 0;
+  const resolvedJitter = resolveScatterJitterConfig(jitterProp)
+  const hasJitter = resolvedJitter !== null
+  const jitterX = resolvedJitter?.x ?? 0
+  const jitterY = resolvedJitter?.y ?? 0
+  const jitterSeed = resolvedJitter?.seed ?? 0
   const jitter = useMemo<ResolvedScatterJitterConfig | null>(
     () => (hasJitter ? { x: jitterX, y: jitterY, seed: jitterSeed } : null),
-    [hasJitter, jitterX, jitterY, jitterSeed]
-  );
+    [hasJitter, jitterX, jitterY, jitterSeed],
+  )
 
   return (
     <LazyMotion features={domAnimation}>
@@ -230,12 +215,12 @@ export function ScatterChart({
         ) : null}
       </div>
     </LazyMotion>
-  );
+  )
 }
 
-ScatterChart.displayName = "ScatterChart";
+ScatterChart.displayName = "ScatterChart"
 
-export { Scatter, type ScatterProps } from "./scatter";
-export type { ScatterJitter } from "./scatter-jitter";
+export { Scatter, type ScatterProps } from "./scatter"
+export type { ScatterJitter } from "./scatter-jitter"
 
-export default ScatterChart;
+export default ScatterChart

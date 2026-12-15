@@ -55,7 +55,12 @@ function TreemapInner({
   const leaves = useMemo<TreeLeaf[]>(() => {
     const valid = groups.filter((g) => g.sum > 0)
     if (valid.length === 0 || width <= 4 || height <= 4) return []
-    const root = hierarchy<{ name: string; value?: number; color?: string; children?: Array<{ name: string; value: number; color: string }> }>({
+    const root = hierarchy<{
+      name: string
+      value?: number
+      color?: string
+      children?: Array<{ name: string; value: number; color: string }>
+    }>({
       name: "root",
       children: valid.map((g, idx) => ({
         name: g.name,
@@ -160,7 +165,10 @@ function TreemapInner({
         <div
           className="pointer-events-none absolute z-20 whitespace-nowrap rounded-lg border border-[var(--hair-2)] bg-[var(--chart-tooltip-background)] px-2.5 py-1.5 text-[12px] text-[var(--chart-tooltip-foreground)] shadow-[var(--popover-shadow)]"
           style={{
-            left: Math.min(Math.max(8, (hovered.x0 + hovered.x1) / 2 - 54), Math.max(8, width - 130)),
+            left: Math.min(
+              Math.max(8, (hovered.x0 + hovered.x1) / 2 - 54),
+              Math.max(8, width - 130),
+            ),
             top: Math.max(6, hovered.y0 + 8),
           }}
         >

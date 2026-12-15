@@ -1,21 +1,21 @@
-"use client";
+"use client"
 
-import { m } from "motion/react";
-import type { ReactNode } from "react";
-import { selectIsChartHovering, useChartHoverSelector } from "./chart-context";
-import { useChartLegendHover } from "./chart-legend-hover";
+import { m } from "motion/react"
+import type { ReactNode } from "react"
+import { selectIsChartHovering, useChartHoverSelector } from "./chart-context"
+import { useChartLegendHover } from "./chart-legend-hover"
 
 interface SeriesHoverDimProps {
   /** Skip the dim entirely. */
-  enabled?: boolean;
+  enabled?: boolean
   /** Opacity to fade to while the chart is being hovered. */
-  dimOpacity?: number;
+  dimOpacity?: number
   /** Tween duration in seconds. */
-  durationSec?: number;
+  durationSec?: number
   /** Series index for multi-series legend hover dimming. */
-  seriesIndex?: number;
+  seriesIndex?: number
   /** Stable chart visuals — area fill, stroke line, dashed tail, etc. */
-  children: ReactNode;
+  children: ReactNode
 }
 
 /**
@@ -36,14 +36,11 @@ export function SeriesHoverDim({
   children,
 }: SeriesHoverDimProps) {
   // Boolean selector: re-renders on hover enter / leave, not on every move.
-  const isChartHovering = useChartHoverSelector(selectIsChartHovering);
-  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
+  const isChartHovering = useChartHoverSelector(selectIsChartHovering)
+  const { hoveredIndex: legendHoveredIndex } = useChartLegendHover()
   const isLegendDimmed =
-    legendHoveredIndex !== null &&
-    seriesIndex !== undefined &&
-    legendHoveredIndex !== seriesIndex;
-  const opacity =
-    enabled && (isChartHovering || isLegendDimmed) ? dimOpacity : 1;
+    legendHoveredIndex !== null && seriesIndex !== undefined && legendHoveredIndex !== seriesIndex
+  const opacity = enabled && (isChartHovering || isLegendDimmed) ? dimOpacity : 1
   return (
     <m.g
       animate={{ opacity }}
@@ -52,9 +49,9 @@ export function SeriesHoverDim({
     >
       {children}
     </m.g>
-  );
+  )
 }
 
-SeriesHoverDim.displayName = "SeriesHoverDim";
+SeriesHoverDim.displayName = "SeriesHoverDim"
 
-export default SeriesHoverDim;
+export default SeriesHoverDim

@@ -614,8 +614,7 @@ function buildMorphGlyphs(
   const targetStep = Math.max(8, tuning.grainStep)
   const cols = Math.max(8, Math.floor(bounds.width / targetStep))
   const rows = Math.max(6, Math.floor(bounds.height / (targetStep * 1.25)))
-  const scaleStep =
-    cols * rows > tuning.maxGrains ? Math.sqrt((cols * rows) / tuning.maxGrains) : 1
+  const scaleStep = cols * rows > tuning.maxGrains ? Math.sqrt((cols * rows) / tuning.maxGrains) : 1
   const stepX = Math.max(8, Math.round(targetStep * scaleStep))
   const stepY = Math.max(10, Math.round(targetStep * 1.25 * scaleStep))
 

@@ -1,32 +1,26 @@
-"use client";
+"use client"
 
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { Legend, LegendItem, LegendLabel, LegendMarker } from "./legend/index";
-import {
-  PROFIT_LOSS_NEGATIVE_COLOR,
-  PROFIT_LOSS_POSITIVE_COLOR,
-} from "./profit-loss-line";
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { Legend, LegendItem, LegendLabel, LegendMarker } from "./legend/index"
+import { PROFIT_LOSS_NEGATIVE_COLOR, PROFIT_LOSS_POSITIVE_COLOR } from "./profit-loss-line"
 
 export const PROFIT_LOSS_LEGEND_ITEMS = [
   { label: "Profit", value: 0, color: PROFIT_LOSS_POSITIVE_COLOR },
   { label: "Loss", value: 0, color: PROFIT_LOSS_NEGATIVE_COLOR },
-] as const;
+] as const
 
 export interface ProfitLossLegendProps {
-  hoveredIndex?: number | null;
-  onHoverChange?: (index: number | null) => void;
-  align?: "start" | "center" | "end";
-  className?: string;
+  hoveredIndex?: number | null
+  onHoverChange?: (index: number | null) => void
+  align?: "start" | "center" | "end"
+  className?: string
 }
 
-const LEGEND_ALIGN_CLASSES: Record<
-  NonNullable<ProfitLossLegendProps["align"]>,
-  string
-> = {
+const LEGEND_ALIGN_CLASSES: Record<NonNullable<ProfitLossLegendProps["align"]>, string> = {
   start: "justify-start",
   center: "justify-center",
   end: "justify-end",
-};
+}
 
 export function ProfitLossLegend({
   hoveredIndex = null,
@@ -36,11 +30,7 @@ export function ProfitLossLegend({
 }: ProfitLossLegendProps) {
   return (
     <div
-      className={cn(
-        "flex w-full shrink-0 px-1 py-2",
-        LEGEND_ALIGN_CLASSES[align],
-        className
-      )}
+      className={cn("flex w-full shrink-0 px-1 py-2", LEGEND_ALIGN_CLASSES[align], className)}
       data-chart-legend=""
     >
       <Legend
@@ -55,5 +45,5 @@ export function ProfitLossLegend({
         </LegendItem>
       </Legend>
     </div>
-  );
+  )
 }

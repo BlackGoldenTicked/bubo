@@ -1,65 +1,62 @@
-"use client";
+"use client"
 
-import NumberFlow from "@number-flow/react";
-import { type ReactNode, useMemo, useSyncExternalStore } from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
+import NumberFlow from "@number-flow/react"
+import { type ReactNode, useMemo, useSyncExternalStore } from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
 
 /** Subset of `Intl.NumberFormatOptions` supported by NumberFlow */
 export interface ChartStatFlowFormat {
-  notation?: "standard" | "compact";
-  compactDisplay?: "short" | "long";
-  minimumFractionDigits?: number;
-  maximumFractionDigits?: number;
-  minimumIntegerDigits?: number;
-  minimumSignificantDigits?: number;
-  maximumSignificantDigits?: number;
-  style?: "decimal" | "percent" | "currency";
-  currency?: string;
-  currencyDisplay?: "symbol" | "narrowSymbol" | "code" | "name";
-  unit?: string;
-  unitDisplay?: "short" | "long" | "narrow";
+  notation?: "standard" | "compact"
+  compactDisplay?: "short" | "long"
+  minimumFractionDigits?: number
+  maximumFractionDigits?: number
+  minimumIntegerDigits?: number
+  minimumSignificantDigits?: number
+  maximumSignificantDigits?: number
+  style?: "decimal" | "percent" | "currency"
+  currency?: string
+  currencyDisplay?: "symbol" | "narrowSymbol" | "code" | "name"
+  unit?: string
+  unitDisplay?: "short" | "long" | "narrow"
 }
 
 export const defaultChartStatFlowFormat: ChartStatFlowFormat = {
   notation: "standard",
   maximumFractionDigits: 0,
-};
+}
 
 function formatStatValue(
   value: number,
   formatOptions: ChartStatFlowFormat,
   prefix?: string,
-  suffix?: string
+  suffix?: string,
 ): string {
-  const formatted = new Intl.NumberFormat(undefined, formatOptions).format(
-    value
-  );
-  return `${prefix ?? ""}${formatted}${suffix ?? ""}`;
+  const formatted = new Intl.NumberFormat(undefined, formatOptions).format(value)
+  return `${prefix ?? ""}${formatted}${suffix ?? ""}`
 }
 
-const NUMBER_FLOW_TAG = "number-flow-react";
+const NUMBER_FLOW_TAG = "number-flow-react"
 
 function subscribeNumberFlowElement(onChange: () => void) {
   if (typeof customElements === "undefined") {
-    return () => undefined;
+    return () => undefined
   }
-  let cancelled = false;
+  let cancelled = false
   customElements.whenDefined(NUMBER_FLOW_TAG).then(() => {
     if (!cancelled) {
-      onChange();
+      onChange()
     }
-  });
+  })
   return () => {
-    cancelled = true;
-  };
+    cancelled = true
+  }
 }
 
 const getNumberFlowElementReady = () =>
-  typeof customElements !== "undefined" &&
-  Boolean(customElements.get(NUMBER_FLOW_TAG));
+  typeof customElements !== "undefined" && Boolean(customElements.get(NUMBER_FLOW_TAG))
 
 /** The server never has the element, so hydration always starts from `false`. */
-const getNumberFlowElementReadyOnServer = () => false;
+const getNumberFlowElementReadyOnServer = () => false
 
 /**
  * Whether `<number-flow-react>` is registered. Hydration-safe: the first
@@ -71,19 +68,19 @@ export function useNumberFlowElementReady(): boolean {
   return useSyncExternalStore(
     subscribeNumberFlowElement,
     getNumberFlowElementReady,
-    getNumberFlowElementReadyOnServer
-  );
+    getNumberFlowElementReadyOnServer,
+  )
 }
 
 export interface ChartStatFlowProps {
-  value: number;
-  label: string;
-  formatOptions?: ChartStatFlowFormat;
-  prefix?: string;
-  suffix?: string;
-  valueClassName?: string;
-  labelClassName?: string;
-  icon?: ReactNode;
+  value: number
+  label: string
+  formatOptions?: ChartStatFlowFormat
+  prefix?: string
+  suffix?: string
+  valueClassName?: string
+  labelClassName?: string
+  icon?: ReactNode
 }
 
 /**
@@ -100,11 +97,11 @@ export function ChartStatFlow({
   labelClassName = "text-xs",
   icon,
 }: ChartStatFlowProps) {
-  const numberFlowReady = useNumberFlowElementReady();
+  const numberFlowReady = useNumberFlowElementReady()
   const staticValue = useMemo(
     () => formatStatValue(value, formatOptions, prefix, suffix),
-    [value, formatOptions, prefix, suffix]
-  );
+    [value, formatOptions, prefix, suffix],
+  )
 
   return (
     <>
@@ -127,11 +124,9 @@ export function ChartStatFlow({
           staticValue
         )}
       </span>
-      <span className={cn("mt-0.5 text-chart-label", labelClassName)}>
-        {label}
-      </span>
+      <span className={cn("mt-0.5 text-chart-label", labelClassName)}>{label}</span>
     </>
-  );
+  )
 }
 
-ChartStatFlow.displayName = "ChartStatFlow";
+ChartStatFlow.displayName = "ChartStatFlow"

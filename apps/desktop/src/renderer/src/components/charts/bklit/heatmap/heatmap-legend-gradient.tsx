@@ -1,33 +1,30 @@
-"use client";
+"use client"
 
-import { m } from "motion/react";
-import { memo } from "react";
-import type { HeatmapLevelStyles } from "./heatmap-colors";
-import {
-  buildHeatmapLegendGradient,
-  resolveHeatmapHoverStyle,
-} from "./heatmap-utils";
+import { m } from "motion/react"
+import { memo } from "react"
+import type { HeatmapLevelStyles } from "./heatmap-colors"
+import { buildHeatmapLegendGradient, resolveHeatmapHoverStyle } from "./heatmap-utils"
 
 const HEATMAP_INACTIVE_TRANSITION = {
   duration: 0.22,
   ease: [0.4, 0, 0.2, 1] as const,
-};
+}
 
 export interface HeatmapLegendGradientProps {
-  levels: readonly number[];
-  levelStyles: HeatmapLevelStyles;
-  cellSize: number;
-  gap: number;
-  cornerRadius: number;
-  gradientSpan: number;
-  highlightedLevel: number | null;
-  isDimming: boolean;
-  inactiveOpacity: number;
-  inactiveScale: number;
-  activeScale: number;
-  isInteractive: boolean;
-  onEnter: (level: number) => void;
-  onLeave: () => void;
+  levels: readonly number[]
+  levelStyles: HeatmapLevelStyles
+  cellSize: number
+  gap: number
+  cornerRadius: number
+  gradientSpan: number
+  highlightedLevel: number | null
+  isDimming: boolean
+  inactiveOpacity: number
+  inactiveScale: number
+  activeScale: number
+  isInteractive: boolean
+  onEnter: (level: number) => void
+  onLeave: () => void
 }
 
 export const HeatmapLegendGradient = memo(function HeatmapLegendGradient({
@@ -46,17 +43,14 @@ export const HeatmapLegendGradient = memo(function HeatmapLegendGradient({
   onEnter,
   onLeave,
 }: HeatmapLegendGradientProps) {
-  const barWidth = gradientSpan * cellSize + (gradientSpan - 1) * gap;
-  const barHeight = cellSize;
-  const pillRadius = Math.min(cornerRadius, barHeight / 2);
-  const segmentWidth = barWidth / levels.length;
-  const gradient = buildHeatmapLegendGradient(levelStyles);
+  const barWidth = gradientSpan * cellSize + (gradientSpan - 1) * gap
+  const barHeight = cellSize
+  const pillRadius = Math.min(cornerRadius, barHeight / 2)
+  const segmentWidth = barWidth / levels.length
+  const gradient = buildHeatmapLegendGradient(levelStyles)
 
   return (
-    <div
-      className="relative shrink-0"
-      style={{ width: barWidth, height: barHeight }}
-    >
+    <div className="relative shrink-0" style={{ width: barWidth, height: barHeight }}>
       <m.div
         animate={{
           opacity: isDimming && highlightedLevel === null ? inactiveOpacity : 1,
@@ -72,13 +66,13 @@ export const HeatmapLegendGradient = memo(function HeatmapLegendGradient({
         transition={HEATMAP_INACTIVE_TRANSITION}
       />
       {levels.map((level, index) => {
-        const isHighlighted = highlightedLevel === level;
-        const isDimmed = isDimming && !isHighlighted;
+        const isHighlighted = highlightedLevel === level
+        const isDimmed = isDimming && !isHighlighted
         const hoverStyle = resolveHeatmapHoverStyle(isHighlighted, isDimmed, {
           inactiveOpacity,
           inactiveScale,
           activeScale,
-        });
+        })
 
         return (
           <m.span
@@ -100,12 +94,12 @@ export const HeatmapLegendGradient = memo(function HeatmapLegendGradient({
             }}
             transition={HEATMAP_INACTIVE_TRANSITION}
           />
-        );
+        )
       })}
     </div>
-  );
-});
+  )
+})
 
-HeatmapLegendGradient.displayName = "HeatmapLegendGradient";
+HeatmapLegendGradient.displayName = "HeatmapLegendGradient"
 
-export default HeatmapLegendGradient;
+export default HeatmapLegendGradient

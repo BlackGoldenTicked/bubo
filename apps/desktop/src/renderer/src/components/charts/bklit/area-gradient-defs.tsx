@@ -1,29 +1,29 @@
-import { memo } from "react";
+import { memo } from "react"
 import {
   areaVerticalFadeStops,
   type FadeEdges,
   fadeGradientStops,
   resolveFadeSides,
   viewportFadeGradientAttrs,
-} from "./fade-edges";
+} from "./fade-edges"
 
 interface AreaGradientDefsProps {
-  gradientId: string;
-  strokeGradientId: string;
-  edgeMaskId: string;
-  edgeGradientId: string;
-  fill: string;
-  fillOpacity: number;
-  gradientToOpacity: number;
+  gradientId: string
+  strokeGradientId: string
+  edgeMaskId: string
+  edgeGradientId: string
+  fill: string
+  fillOpacity: number
+  gradientToOpacity: number
   /** 0–1: where the bottom stop sits (1 = full-height gradient). */
-  gradientSpan?: number;
-  resolvedStroke: string;
-  isPatternFill: boolean;
-  fadeEdges: FadeEdges;
+  gradientSpan?: number
+  resolvedStroke: string
+  isPatternFill: boolean
+  fadeEdges: FadeEdges
   /** Bottom fade zone, % of the area height (overrides gradientToOpacity/Span). */
-  fadeBottom?: number;
-  innerWidth: number;
-  innerHeight: number;
+  fadeBottom?: number
+  innerWidth: number
+  innerHeight: number
 }
 
 // Memoised: props are primitives that rarely change, while the area
@@ -44,19 +44,19 @@ export const AreaGradientDefs = memo(function AreaGradientDefs({
   innerWidth,
   innerHeight,
 }: AreaGradientDefsProps) {
-  const sides = resolveFadeSides(fadeEdges);
+  const sides = resolveFadeSides(fadeEdges)
   // Stroke gradient mirrors the area's edge fade so the line doesn't pop in
   // past the faded fill. Skip emitting it when neither edge fades — the line
   // can then paint a solid stroke instead of an unnecessary url(#...) ref.
-  const strokeStops = sides.any ? fadeGradientStops(sides) : null;
-  const showEdgeMask = sides.any && !isPatternFill;
-  const edgeStops = showEdgeMask ? fadeGradientStops(sides) : null;
+  const strokeStops = sides.any ? fadeGradientStops(sides) : null
+  const showEdgeMask = sides.any && !isPatternFill
+  const edgeStops = showEdgeMask ? fadeGradientStops(sides) : null
   const verticalStops = areaVerticalFadeStops({
     topOpacity: fillOpacity,
     fadeBottom,
     gradientToOpacity,
     gradientSpan,
-  });
+  })
 
   return (
     <defs>
@@ -73,10 +73,7 @@ export const AreaGradientDefs = memo(function AreaGradientDefs({
       )}
 
       {strokeStops ? (
-        <linearGradient
-          id={strokeGradientId}
-          {...viewportFadeGradientAttrs(innerWidth)}
-        >
+        <linearGradient id={strokeGradientId} {...viewportFadeGradientAttrs(innerWidth)}>
           {strokeStops.map((stop) => (
             <stop
               key={stop.offset}
@@ -89,10 +86,7 @@ export const AreaGradientDefs = memo(function AreaGradientDefs({
 
       {edgeStops ? (
         <>
-          <linearGradient
-            id={edgeGradientId}
-            {...viewportFadeGradientAttrs(innerWidth)}
-          >
+          <linearGradient id={edgeGradientId} {...viewportFadeGradientAttrs(innerWidth)}>
             {edgeStops.map((stop) => (
               <stop
                 key={stop.offset}
@@ -113,5 +107,5 @@ export const AreaGradientDefs = memo(function AreaGradientDefs({
         </>
       ) : null}
     </defs>
-  );
-});
+  )
+})

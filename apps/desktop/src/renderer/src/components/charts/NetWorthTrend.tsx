@@ -29,8 +29,7 @@ export function NetWorthTrend({ data, height = 84 }: Props) {
     return data.map((value, index) => {
       const date = new Date(today)
       date.setDate(today.getDate() - (count - 1 - index))
-      const label =
-        index === count - 1 ? "今天" : `${date.getMonth() + 1}/${date.getDate()}`
+      const label = index === count - 1 ? "今天" : `${date.getMonth() + 1}/${date.getDate()}`
       return { date, value, label }
     })
   }, [data])

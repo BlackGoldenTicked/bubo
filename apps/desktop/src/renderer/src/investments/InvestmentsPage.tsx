@@ -506,7 +506,9 @@ export function InvestmentsPage() {
                           })}
                           height={140}
                           signed
-                          formatValue={(v) => `${v >= 0 ? "+" : "−"}${baseSymbol}${fmt(Math.abs(v))}`}
+                          formatValue={(v) =>
+                            `${v >= 0 ? "+" : "−"}${baseSymbol}${fmt(Math.abs(v))}`
+                          }
                         />
                       </div>
                     </div>

@@ -82,7 +82,9 @@ describe("ParticleDissolve", () => {
     originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect
     originalGetClientRects = Range.prototype.getClientRects
 
-    HTMLCanvasElement.prototype.getContext = vi.fn(() => makeStubContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = vi.fn(() =>
+      makeStubContext(),
+    ) as unknown as typeof HTMLCanvasElement.prototype.getContext
     HTMLElement.prototype.getBoundingClientRect = vi.fn(() => ({
       left: 100,
       top: 80,

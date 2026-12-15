@@ -6,65 +6,61 @@
  * - `{ left, right }` → fade zone per side, as % of the plot width (0–50);
  *   `0` or omitted means that side doesn't fade
  */
-export type FadeEdges =
-  | boolean
-  | "left"
-  | "right"
-  | { left?: number; right?: number };
+export type FadeEdges = boolean | "left" | "right" | { left?: number; right?: number }
 
 export interface FadeSides {
   /** Whether the left edge should fade out. */
-  left: boolean;
+  left: boolean
   /** Whether the right edge should fade out. */
-  right: boolean;
+  right: boolean
   /** True if either side fades — use to gate gradient/mask defs. */
-  any: boolean;
+  any: boolean
   /** Left fade zone, % of the plot width. */
-  leftLength: number;
+  leftLength: number
   /** Right fade zone, % of the plot width. */
-  rightLength: number;
+  rightLength: number
 }
 
 /** Default fade zone per faded side, as % of the plot width. */
-export const DEFAULT_FADE_EDGES_LENGTH = 15;
+export const DEFAULT_FADE_EDGES_LENGTH = 15
 
 /** Clamp a fade zone length (% per side) to 0–50. */
 export function clampFadeEdgesLength(length: number): number {
-  return Math.min(50, Math.max(0, length));
+  return Math.min(50, Math.max(0, length))
 }
 
 function fadeSides(leftLength: number, rightLength: number): FadeSides {
-  const l = clampFadeEdgesLength(leftLength);
-  const r = clampFadeEdgesLength(rightLength);
+  const l = clampFadeEdgesLength(leftLength)
+  const r = clampFadeEdgesLength(rightLength)
   return {
     left: l > 0,
     right: r > 0,
     any: l > 0 || r > 0,
     leftLength: l,
     rightLength: r,
-  };
+  }
 }
 
 export function resolveFadeSides(fade: FadeEdges): FadeSides {
-  const d = DEFAULT_FADE_EDGES_LENGTH;
+  const d = DEFAULT_FADE_EDGES_LENGTH
   if (fade === false) {
-    return fadeSides(0, 0);
+    return fadeSides(0, 0)
   }
   if (fade === "left") {
-    return fadeSides(d, 0);
+    return fadeSides(d, 0)
   }
   if (fade === "right") {
-    return fadeSides(0, d);
+    return fadeSides(0, d)
   }
   if (typeof fade === "object" && fade !== null) {
-    return fadeSides(fade.left ?? 0, fade.right ?? 0);
+    return fadeSides(fade.left ?? 0, fade.right ?? 0)
   }
-  return fadeSides(d, d);
+  return fadeSides(d, d)
 }
 
 export interface FadeGradientStop {
-  offset: string;
-  opacity: number;
+  offset: string
+  opacity: number
 }
 
 /**
@@ -78,22 +74,18 @@ export function fadeGradientStops(sides: FadeSides): FadeGradientStop[] {
     { offset: `${sides.left ? sides.leftLength : 0}%`, opacity: 1 },
     { offset: `${100 - (sides.right ? sides.rightLength : 0)}%`, opacity: 1 },
     { offset: "100%", opacity: sides.right ? 0 : 1 },
-  ]);
+  ])
 }
 
 /**
  * Drop a stop that repeats the previous offset with the same opacity (a 0%
  * fade zone) — keeps offsets unique, so they're safe as React keys.
  */
-function dedupeStops<T extends { offset: string | number; opacity: number }>(
-  stops: T[]
-): T[] {
+function dedupeStops<T extends { offset: string | number; opacity: number }>(stops: T[]): T[] {
   return stops.filter(
     (stop, i) =>
-      i === 0 ||
-      stop.offset !== stops[i - 1]?.offset ||
-      stop.opacity !== stops[i - 1]?.opacity
-  );
+      i === 0 || stop.offset !== stops[i - 1]?.offset || stop.opacity !== stops[i - 1]?.opacity,
+  )
 }
 
 /**
@@ -108,61 +100,61 @@ export function areaVerticalFadeStops({
   gradientToOpacity,
   gradientSpan = 1,
 }: {
-  topOpacity: number;
-  fadeBottom?: number;
-  gradientToOpacity: number;
-  gradientSpan?: number;
+  topOpacity: number
+  fadeBottom?: number
+  gradientToOpacity: number
+  gradientSpan?: number
 }): { offset: number; opacity: number }[] {
   if (fadeBottom !== undefined) {
-    const zone = Math.min(100, Math.max(0, fadeBottom)) / 100;
+    const zone = Math.min(100, Math.max(0, fadeBottom)) / 100
     if (zone <= 0) {
       return [
         { offset: 0, opacity: topOpacity },
         { offset: 1, opacity: topOpacity },
-      ];
+      ]
     }
     return dedupeStops([
       { offset: 0, opacity: topOpacity },
       { offset: 1 - zone, opacity: topOpacity },
       { offset: 1, opacity: 0 },
-    ]);
+    ])
   }
-  const span = Math.min(1, Math.max(0.01, gradientSpan));
+  const span = Math.min(1, Math.max(0.01, gradientSpan))
   const stops = [
     { offset: 0, opacity: topOpacity },
     { offset: span, opacity: gradientToOpacity },
-  ];
+  ]
   if (span < 1) {
-    stops.push({ offset: 1, opacity: gradientToOpacity });
+    stops.push({ offset: 1, opacity: gradientToOpacity })
   }
-  return stops;
+  return stops
 }
 
 /** A colour stop on a horizontal stroke gradient. `offset` is 0–1 across the plot. */
 export interface StrokeGradientStop {
-  offset: number;
-  color: string;
+  offset: number
+  color: string
 }
 
 /**
  * Horizontal stroke colours, left → right across the plot. Plain colours are
  * spaced evenly; pass `{ offset, color }` stops for explicit positions.
  */
-export type StrokeGradient = readonly string[] | readonly StrokeGradientStop[];
+export type StrokeGradient = readonly string[] | readonly StrokeGradientStop[]
 
 export interface PaintGradientStop {
-  offset: string;
-  color: string;
-  opacity: number;
+  offset: string
+  color: string
+  opacity: number
 }
 
 export function resolveStrokeGradientStops(
-  gradient: StrokeGradient | undefined
+  gradient: StrokeGradient | undefined,
 ): StrokeGradientStop[] | null {
   if (!gradient || gradient.length === 0) {
-    return null;
+    return null
   }
-  const last = Math.max(1, gradient.length - 1);
+  const last = Math.max(1, gradient.length - 1)
   return gradient
     .map((stop, index) =>
       typeof stop === "string"
@@ -170,59 +162,59 @@ export function resolveStrokeGradientStops(
         : {
             offset: Math.min(1, Math.max(0, stop.offset)),
             color: stop.color,
-          }
+          },
     )
-    .sort((a, b) => a.offset - b.offset);
+    .sort((a, b) => a.offset - b.offset)
 }
 
 function percentToFraction(offset: string): number {
-  return Number.parseFloat(offset) / 100;
+  return Number.parseFloat(offset) / 100
 }
 
 function roundPercent(value: number): number {
-  return Math.round(value * 10_000) / 100;
+  return Math.round(value * 10_000) / 100
 }
 
 /** Colour at `t` on piecewise-linear stops (sRGB, matching SVG gradient interpolation). */
 function colorAt(stops: StrokeGradientStop[], t: number): string {
-  const first = stops[0] as StrokeGradientStop;
-  const last = stops.at(-1) as StrokeGradientStop;
+  const first = stops[0] as StrokeGradientStop
+  const last = stops.at(-1) as StrokeGradientStop
   if (t <= first.offset) {
-    return first.color;
+    return first.color
   }
   if (t >= last.offset) {
-    return last.color;
+    return last.color
   }
   for (let i = 1; i < stops.length; i++) {
-    const b = stops[i] as StrokeGradientStop;
+    const b = stops[i] as StrokeGradientStop
     if (t > b.offset) {
-      continue;
+      continue
     }
-    const a = stops[i - 1] as StrokeGradientStop;
+    const a = stops[i - 1] as StrokeGradientStop
     if (t === b.offset || b.offset === a.offset) {
-      return b.color;
+      return b.color
     }
-    const mix = roundPercent((t - a.offset) / (b.offset - a.offset));
-    return `color-mix(in srgb, ${b.color} ${mix}%, ${a.color})`;
+    const mix = roundPercent((t - a.offset) / (b.offset - a.offset))
+    return `color-mix(in srgb, ${b.color} ${mix}%, ${a.color})`
   }
-  return last.color;
+  return last.color
 }
 
 function opacityAt(stops: FadeGradientStop[], t: number): number {
-  let prev = stops[0] as FadeGradientStop;
+  let prev = stops[0] as FadeGradientStop
   for (const stop of stops) {
-    const offset = percentToFraction(stop.offset);
-    const prevOffset = percentToFraction(prev.offset);
+    const offset = percentToFraction(stop.offset)
+    const prevOffset = percentToFraction(prev.offset)
     if (t <= offset) {
       if (offset === prevOffset) {
-        return stop.opacity;
+        return stop.opacity
       }
-      const progress = (t - prevOffset) / (offset - prevOffset);
-      return prev.opacity + (stop.opacity - prev.opacity) * progress;
+      const progress = (t - prevOffset) / (offset - prevOffset)
+      return prev.opacity + (stop.opacity - prev.opacity) * progress
     }
-    prev = stop;
+    prev = stop
   }
-  return prev.opacity;
+  return prev.opacity
 }
 
 /**
@@ -236,19 +228,19 @@ export function horizontalPaintStops({
   fadeStops,
 }: {
   /** Solid colour used when there is no colour gradient. */
-  color: string;
-  colorStops: StrokeGradientStop[] | null;
-  fadeStops: FadeGradientStop[] | null;
+  color: string
+  colorStops: StrokeGradientStop[] | null
+  fadeStops: FadeGradientStop[] | null
 }): PaintGradientStop[] {
-  const offsets = new Set<number>();
+  const offsets = new Set<number>()
   for (const stop of colorStops ?? []) {
-    offsets.add(stop.offset);
+    offsets.add(stop.offset)
   }
   for (const stop of fadeStops ?? []) {
-    offsets.add(percentToFraction(stop.offset));
+    offsets.add(percentToFraction(stop.offset))
   }
   if (offsets.size === 0) {
-    offsets.add(0);
+    offsets.add(0)
   }
   return [...offsets]
     .sort((a, b) => a - b)
@@ -256,7 +248,7 @@ export function horizontalPaintStops({
       offset: `${roundPercent(t)}%`,
       color: colorStops ? colorAt(colorStops, t) : color,
       opacity: fadeStops ? opacityAt(fadeStops, t) : 1,
-    }));
+    }))
 }
 
 /** Horizontal fade gradient pinned to the chart viewport (not the series path bounds). */
@@ -267,5 +259,5 @@ export function viewportFadeGradientAttrs(innerWidth: number) {
     x2: innerWidth,
     y1: 0,
     y2: 0,
-  };
+  }
 }

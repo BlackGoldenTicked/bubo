@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import { bisector, extent } from "d3-array";
-import { scaleLinear, scaleTime } from "d3-scale";
-import type { Transition } from "motion/react";
-import { domAnimation, LazyMotion } from "motion/react";
+import { bisector, extent } from "d3-array"
+import { scaleLinear, scaleTime } from "d3-scale"
+import type { Transition } from "motion/react"
+import { domAnimation, LazyMotion } from "motion/react"
 import {
   Children,
   isValidElement,
@@ -16,96 +16,88 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-} from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
+} from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
 import {
   isClipExcludedComponent,
   isPostOverlayComponent,
   isUnderlayComponent,
   renderableChartChild,
   resolveChartChildElement,
-} from "./chart-child-passthrough";
-import {
-  ChartProvider,
-  type LineConfig,
-  type Margin,
-  useStableMargin,
-} from "./chart-context";
-import { shortDateFmt } from "./chart-formatters";
-import { ParentSize } from "./chart-parent-size";
-import { DEFAULT_CHART_LIFECYCLE } from "./chart-phase";
-import {
-  decimateOhlcData,
-  maxRenderPointsForWidth,
-} from "./decimate-time-series";
-import { useReferenceAreaConfigs } from "./reference-area-config";
-import { useChartInteraction } from "./use-chart-interaction";
-import { wrapSingleYScale } from "./y-axis-scales";
+} from "./chart-child-passthrough"
+import { ChartProvider, type LineConfig, type Margin, useStableMargin } from "./chart-context"
+import { shortDateFmt } from "./chart-formatters"
+import { ParentSize } from "./chart-parent-size"
+import { DEFAULT_CHART_LIFECYCLE } from "./chart-phase"
+import { decimateOhlcData, maxRenderPointsForWidth } from "./decimate-time-series"
+import { useReferenceAreaConfigs } from "./reference-area-config"
+import { useChartInteraction } from "./use-chart-interaction"
+import { wrapSingleYScale } from "./y-axis-scales"
 
 export interface OHLCDataPoint {
-  date: Date;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
+  date: Date
+  open: number
+  high: number
+  low: number
+  close: number
 }
 
 export interface CandlestickChartProps {
   /** OHLC data array */
-  data: OHLCDataPoint[];
+  data: OHLCDataPoint[]
   /** Key in data for the x-axis (date). Default: "date" */
-  xDataKey?: string;
+  xDataKey?: string
   /** Chart margins */
-  margin?: Partial<Margin>;
+  margin?: Partial<Margin>
   /** Animation duration in milliseconds. Default: 1500 */
-  animationDuration?: number;
+  animationDuration?: number
   /** Motion enter transition (spring or cubic-bezier tween). */
-  enterTransition?: Transition;
+  enterTransition?: Transition
   /** Signature of motion URL state — triggers enter replay when it changes. */
-  revealSignature?: string;
+  revealSignature?: string
   /** Aspect ratio as "width / height". Default: "2 / 1" */
-  aspectRatio?: string;
+  aspectRatio?: string
   /** Additional class name for the container */
-  className?: string;
+  className?: string
   /** Inline styles for the container (e.g. { height: 320 }) */
-  style?: React.CSSProperties;
+  style?: React.CSSProperties
   /** Gap between candles as fraction of slot width (0–1). Default: 0.2. Ignored when candleWidth is set. */
-  candleGap?: number;
+  candleGap?: number
   /** Fixed candle body width in pixels. If set, overrides candleGap. */
-  candleWidth?: number;
+  candleWidth?: number
   /** When set, xScale uses this domain instead of deriving from data. Use with brush so main chart and strip share the same scale. */
-  xDomain?: [Date, Date];
+  xDomain?: [Date, Date]
   /** When xDomain is set, use this as the number of slots for scale padding (e.g. full data length). */
-  xDomainSlotCount?: number;
+  xDomainSlotCount?: number
   /** Child components (Candlestick, Grid, XAxis, YAxis, ChartTooltip, etc.) */
-  children: ReactNode;
+  children: ReactNode
 }
 
-const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 };
+const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 }
 
 interface ChartInnerProps {
-  width: number;
-  height: number;
-  data: Record<string, unknown>[];
-  xDataKey: string;
-  margin: Margin;
-  animationDuration: number;
-  enterTransition?: Transition;
-  revealSignature?: string;
-  candleGap: number;
-  candleWidthProp?: number;
-  xDomain?: [Date, Date];
-  xDomainSlotCount?: number;
-  children: ReactNode;
-  containerRef: React.RefObject<HTMLDivElement | null>;
+  width: number
+  height: number
+  data: Record<string, unknown>[]
+  xDataKey: string
+  margin: Margin
+  animationDuration: number
+  enterTransition?: Transition
+  revealSignature?: string
+  candleGap: number
+  candleWidthProp?: number
+  xDomain?: [Date, Date]
+  xDomainSlotCount?: number
+  children: ReactNode
+  containerRef: React.RefObject<HTMLDivElement | null>
 }
 
 function ChartInner(props: ChartInnerProps) {
-  const { width, height } = props;
+  const { width, height } = props
   if (width < 10 || height < 10) {
-    return null;
+    return null
   }
-  return <ChartCore {...props} />;
+  return <ChartCore {...props} />
 }
 
 const ChartCore = memo(function ChartCore({
@@ -124,85 +116,82 @@ const ChartCore = memo(function ChartCore({
   children,
   containerRef,
 }: ChartInnerProps) {
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [revealEpoch, setRevealEpoch] = useState(1);
+  const [isLoaded, setIsLoaded] = useState(false)
+  const [revealEpoch, setRevealEpoch] = useState(1)
 
-  const innerWidth = width - margin.left - margin.right;
-  const innerHeight = height - margin.top - margin.bottom;
+  const innerWidth = width - margin.left - margin.right
+  const innerHeight = height - margin.top - margin.bottom
 
   const xAccessor = useCallback(
     (d: Record<string, unknown>): Date => {
-      const value = d[xDataKey];
-      return value instanceof Date ? value : new Date(value as string | number);
+      const value = d[xDataKey]
+      return value instanceof Date ? value : new Date(value as string | number)
     },
-    [xDataKey]
-  );
+    [xDataKey],
+  )
 
   const bisectDate = useMemo(
     () => bisector<Record<string, unknown>, Date>((d) => xAccessor(d)).left,
-    [xAccessor]
-  );
+    [xAccessor],
+  )
 
-  const slotCount =
-    xDomain && xDomainSlotCount != null ? xDomainSlotCount : data.length;
-  const slotWidth = innerWidth / Math.max(slotCount, 1);
+  const slotCount = xDomain && xDomainSlotCount != null ? xDomainSlotCount : data.length
+  const slotWidth = innerWidth / Math.max(slotCount, 1)
   const xScale = useMemo(() => {
     const [dataMin = 0, dataMax = dataMin] = xDomain
       ? []
-      : extent(data, (d) => xAccessor(d).getTime());
-    const minTime = xDomain ? xDomain[0].getTime() : dataMin;
-    const maxTime = xDomain ? xDomain[1].getTime() : dataMax;
-    const padding = slotWidth / 2;
+      : extent(data, (d) => xAccessor(d).getTime())
+    const minTime = xDomain ? xDomain[0].getTime() : dataMin
+    const maxTime = xDomain ? xDomain[1].getTime() : dataMax
+    const padding = slotWidth / 2
     return scaleTime()
       .domain([minTime, maxTime])
-      .range([padding, innerWidth - padding]);
-  }, [innerWidth, data, xAccessor, slotWidth, xDomain]);
+      .range([padding, innerWidth - padding])
+  }, [innerWidth, data, xAccessor, slotWidth, xDomain])
 
   const yScale = useMemo(() => {
-    let minVal = Number.POSITIVE_INFINITY;
-    let maxVal = Number.NEGATIVE_INFINITY;
+    let minVal = Number.POSITIVE_INFINITY
+    let maxVal = Number.NEGATIVE_INFINITY
     for (const d of data) {
-      const low = d.low as number | undefined;
-      const high = d.high as number | undefined;
+      const low = d.low as number | undefined
+      const high = d.high as number | undefined
       if (typeof low === "number" && low < minVal) {
-        minVal = low;
+        minVal = low
       }
       if (typeof high === "number" && high > maxVal) {
-        maxVal = high;
+        maxVal = high
       }
     }
     if (minVal === Number.POSITIVE_INFINITY) {
-      minVal = 0;
+      minVal = 0
     }
     if (maxVal === Number.NEGATIVE_INFINITY) {
-      maxVal = 100;
+      maxVal = 100
     }
-    const padding = (maxVal - minVal) * 0.05 || 1;
+    const padding = (maxVal - minVal) * 0.05 || 1
     return scaleLinear()
       .domain([minVal - padding, maxVal + padding])
       .nice()
-      .range([innerHeight, 0]);
-  }, [innerHeight, data]);
+      .range([innerHeight, 0])
+  }, [innerHeight, data])
 
-  const columnWidth = slotWidth;
-  const bandWidth = candleWidthProp ?? slotWidth * (1 - candleGap);
+  const columnWidth = slotWidth
+  const bandWidth = candleWidthProp ?? slotWidth * (1 - candleGap)
 
   const lines: LineConfig[] = useMemo(
-    () => [
-      { dataKey: "close", stroke: "var(--chart-line-primary)", strokeWidth: 0 },
-    ],
-    []
-  );
+    () => [{ dataKey: "close", stroke: "var(--chart-line-primary)", strokeWidth: 0 }],
+    [],
+  )
 
   const renderData = useMemo(
     () => decimateOhlcData(data, maxRenderPointsForWidth(innerWidth)),
-    [data, innerWidth]
-  );
+    [data, innerWidth],
+  )
 
   const dateLabels = useMemo(
     () => data.map((d) => shortDateFmt.format(xAccessor(d))),
-    [data, xAccessor]
-  );
+    [data, xAccessor],
+  )
 
   // Replay the reveal when motion settings change. Adjusted during render
   // ("store previous props in state") instead of setState in an effect, so a
@@ -210,53 +199,51 @@ const ChartCore = memo(function ChartCore({
   const [revealKey, setRevealKey] = useState({
     animationDuration,
     revealSignature,
-  });
+  })
   if (
     revealKey.animationDuration !== animationDuration ||
     revealKey.revealSignature !== revealSignature
   ) {
-    setRevealKey({ animationDuration, revealSignature });
-    setRevealEpoch((n) => n + 1);
-    setIsLoaded(false);
+    setRevealKey({ animationDuration, revealSignature })
+    setRevealEpoch((n) => n + 1)
+    setIsLoaded(false)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revealSignature
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoaded(true), animationDuration);
-    return () => clearTimeout(timer);
-  }, [animationDuration, revealSignature]);
+    const timer = setTimeout(() => setIsLoaded(true), animationDuration)
+    return () => clearTimeout(timer)
+  }, [animationDuration, revealSignature])
 
-  const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale]);
+  const yScales = useMemo(() => wrapSingleYScale(yScale), [yScale])
 
-  const { hoverStore, interactionHandlers, interactionStyle } =
-    useChartInteraction({
-      xScale,
-      yScale,
-      yScales,
-      data,
-      lines,
-      margin,
-      xAccessor,
-      bisectDate,
-      canInteract: isLoaded,
-    });
+  const { hoverStore, interactionHandlers, interactionStyle } = useChartInteraction({
+    xScale,
+    yScale,
+    yScales,
+    data,
+    lines,
+    margin,
+    xAccessor,
+    bisectDate,
+    canInteract: isLoaded,
+  })
 
   // Candles read hover through the merged context value, so this chart
   // re-renders on hover (unlike the time-series shell).
-  const { tooltipData, setTooltipData, selection, clearSelection } =
-    useSyncExternalStore(
-      hoverStore.subscribe,
-      hoverStore.getSnapshot,
-      hoverStore.getSnapshot
-    );
+  const { tooltipData, setTooltipData, selection, clearSelection } = useSyncExternalStore(
+    hoverStore.subscribe,
+    hoverStore.getSnapshot,
+    hoverStore.getSnapshot,
+  )
 
-  const hoveredCandleIndex = tooltipData?.index ?? null;
+  const hoveredCandleIndex = tooltipData?.index ?? null
 
   const isDefsComponent = (child: ReactElement): boolean => {
     const displayName =
       (child.type as { displayName?: string })?.displayName ||
       (child.type as { name?: string })?.name ||
-      "";
+      ""
     return (
       displayName.includes("Gradient") ||
       displayName.includes("Pattern") ||
@@ -264,34 +251,34 @@ const ChartCore = memo(function ChartCore({
       displayName === "RadialGradient" ||
       displayName === "Lines" ||
       displayName === "PatternLines"
-    );
-  };
+    )
+  }
 
-  const defsChildren: ReactElement[] = [];
-  const clipExcludedChildren: ReactElement[] = [];
-  const underlayChildren: ReactElement[] = [];
-  const preOverlayChildren: ReactElement[] = [];
-  const postOverlayChildren: ReactElement[] = [];
+  const defsChildren: ReactElement[] = []
+  const clipExcludedChildren: ReactElement[] = []
+  const underlayChildren: ReactElement[] = []
+  const preOverlayChildren: ReactElement[] = []
+  const postOverlayChildren: ReactElement[] = []
   Children.forEach(children, (rawChild) => {
     if (!isValidElement(rawChild)) {
-      return;
+      return
     }
-    const child = renderableChartChild(rawChild);
-    const resolvedChild = resolveChartChildElement(rawChild);
+    const child = renderableChartChild(rawChild)
+    const resolvedChild = resolveChartChildElement(rawChild)
     if (isDefsComponent(resolvedChild)) {
-      defsChildren.push(child);
+      defsChildren.push(child)
     } else if (isPostOverlayComponent(resolvedChild)) {
-      postOverlayChildren.push(child);
+      postOverlayChildren.push(child)
     } else if (isClipExcludedComponent(resolvedChild)) {
-      clipExcludedChildren.push(child);
+      clipExcludedChildren.push(child)
     } else if (isUnderlayComponent(resolvedChild)) {
-      underlayChildren.push(child);
+      underlayChildren.push(child)
     } else {
-      preOverlayChildren.push(child);
+      preOverlayChildren.push(child)
     }
-  });
+  })
 
-  const referenceAreas = useReferenceAreaConfigs(children);
+  const referenceAreas = useReferenceAreaConfigs(children)
 
   const contextValue = useMemo(
     () => ({
@@ -350,38 +337,21 @@ const ChartCore = memo(function ChartCore({
       clearSelection,
       bandWidth,
       hoveredCandleIndex,
-    ]
-  );
+    ],
+  )
 
   return (
     <ChartProvider value={contextValue}>
-      <svg
-        aria-hidden="true"
-        className="overflow-visible"
-        height={height}
-        width={width}
-      >
+      <svg aria-hidden="true" className="overflow-visible" height={height} width={width}>
         <defs>
           {/* Default vertical gradients for positive/negative candles (--chart-positive / --chart-negative) */}
           <linearGradient id="candlestick-positive" x1="0" x2="0" y1="1" y2="0">
-            <stop
-              offset="0%"
-              stopColor="var(--chart-positive, var(--color-emerald-500))"
-            />
-            <stop
-              offset="100%"
-              stopColor="var(--chart-positive, var(--color-emerald-500))"
-            />
+            <stop offset="0%" stopColor="var(--chart-positive, var(--color-emerald-500))" />
+            <stop offset="100%" stopColor="var(--chart-positive, var(--color-emerald-500))" />
           </linearGradient>
           <linearGradient id="candlestick-negative" x1="0" x2="0" y1="1" y2="0">
-            <stop
-              offset="0%"
-              stopColor="var(--chart-negative, var(--color-red-500))"
-            />
-            <stop
-              offset="100%"
-              stopColor="var(--chart-negative, var(--color-red-500))"
-            />
+            <stop offset="0%" stopColor="var(--chart-negative, var(--color-red-500))" />
+            <stop offset="100%" stopColor="var(--chart-negative, var(--color-red-500))" />
           </linearGradient>
           {defsChildren}
         </defs>
@@ -391,13 +361,7 @@ const ChartCore = memo(function ChartCore({
           style={interactionStyle}
           transform={`translate(${margin.left},${margin.top})`}
         >
-          <rect
-            fill="transparent"
-            height={innerHeight}
-            width={innerWidth}
-            x={0}
-            y={0}
-          />
+          <rect fill="transparent" height={innerHeight} width={innerWidth} x={0} y={0} />
           {clipExcludedChildren}
           {underlayChildren}
           {preOverlayChildren}
@@ -405,8 +369,8 @@ const ChartCore = memo(function ChartCore({
         </g>
       </svg>
     </ChartProvider>
-  );
-});
+  )
+})
 
 export function CandlestickChart({
   data,
@@ -424,9 +388,9 @@ export function CandlestickChart({
   xDomainSlotCount,
   children,
 }: CandlestickChartProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp });
-  const dataAsRecords = data as unknown as Record<string, unknown>[];
+  const containerRef = useRef<HTMLDivElement>(null)
+  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp })
+  const dataAsRecords = data as unknown as Record<string, unknown>[]
 
   return (
     <LazyMotion features={domAnimation}>
@@ -458,9 +422,9 @@ export function CandlestickChart({
         </ParentSize>
       </div>
     </LazyMotion>
-  );
+  )
 }
 
-CandlestickChart.displayName = "CandlestickChart";
+CandlestickChart.displayName = "CandlestickChart"
 
-export default CandlestickChart;
+export default CandlestickChart

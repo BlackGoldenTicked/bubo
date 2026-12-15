@@ -1,68 +1,61 @@
-"use client";
+"use client"
 
-import { useAtomValue } from "jotai";
-import { chartTreatmentAtom } from "@/lib/state/uiAtoms";
-import { PatternPreset } from "./pattern-preset";
-import { chartHatch } from "./bar-treatment";
-import { LineSeriesTerminalMarker } from "./line-series-terminal-marker";
-import { type CurveFactory, curveMonotoneX } from "d3-shape";
+import { useAtomValue } from "jotai"
+import { chartTreatmentAtom } from "@/lib/state/uiAtoms"
+import { PatternPreset } from "./pattern-preset"
+import { chartHatch } from "./bar-treatment"
+import { LineSeriesTerminalMarker } from "./line-series-terminal-marker"
+import { type CurveFactory, curveMonotoneX } from "d3-shape"
 
-import { useCallback, useId, useMemo, useRef, useState } from "react";
-import { AreaGradientDefs } from "./area-gradient-defs";
-import { chartCssVars, useChartStable, useYScale } from "./chart-context";
-import type { ChartPhase, LoadingStyle } from "./chart-phase";
-import {
-  areaDitherPath,
-  type DitherOptions,
-  resolveDither,
-} from "./dither/dither-core";
-import { type FadeEdges, resolveFadeSides } from "./fade-edges";
+import { useCallback, useId, useMemo, useRef, useState } from "react"
+import { AreaGradientDefs } from "./area-gradient-defs"
+import { chartCssVars, useChartStable, useYScale } from "./chart-context"
+import type { ChartPhase, LoadingStyle } from "./chart-phase"
+import { areaDitherPath, type DitherOptions, resolveDither } from "./dither/dither-core"
+import { type FadeEdges, resolveFadeSides } from "./fade-edges"
 import {
   type LineLoadingPulseMode,
   LineLoadingPulseStroke,
   resolveLineLoadingPulseMode,
-} from "./line-loading-pulse";
-import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
-import { areaClosedD, LinePath, linePathD } from "./line-path";
-import { LineLoadingSweep } from "./loading-sweep";
-import {
-  resolveDashTailBounds,
-  usePathStrokeMetrics,
-} from "./path-stroke-utils";
-import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
-import { SeriesHighlightLayer } from "./series-highlight-layer";
-import { SeriesHoverDim } from "./series-hover-dim";
-import { SeriesMarkers } from "./series-markers";
-import type { SeriesPointMarkerStyle } from "./series-point-marker";
+} from "./line-loading-pulse"
+import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing"
+import { areaClosedD, LinePath, linePathD } from "./line-path"
+import { LineLoadingSweep } from "./loading-sweep"
+import { resolveDashTailBounds, usePathStrokeMetrics } from "./path-stroke-utils"
+import { SeriesDashTailOverlay } from "./series-dash-tail-overlay"
+import { SeriesHighlightLayer } from "./series-highlight-layer"
+import { SeriesHoverDim } from "./series-hover-dim"
+import { SeriesMarkers } from "./series-markers"
+import type { SeriesPointMarkerStyle } from "./series-point-marker"
 
 export interface AreaProps {
   /** Key in data to use for y values */
-  dataKey: string;
+  dataKey: string
   /** Y-scale group id (Recharts `yAxisId`). Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /** Fill color for the area gradient start. Default: var(--chart-line-primary) */
-  fill?: string;
+  fill?: string
   /** Fill opacity at the top of the area. Default: 0.4 */
-  fillOpacity?: number;
+  fillOpacity?: number
   /** Stroke color for the line. Default: same as fill */
-  stroke?: string;
+  stroke?: string
   /** Stroke width. Default: 2 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Curve function. Default: curveMonotoneX */
-  curve?: CurveFactory;
+  curve?: CurveFactory
   /** Whether to animate the area. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /** Whether to show the stroke line. Default: true */
-  showLine?: boolean;
+  showLine?: boolean
   /** Whether to show highlight segment on hover. Default: true */
-  showHighlight?: boolean;
+  showHighlight?: boolean
   /** Gradient opacity at bottom (0 = fully transparent). Default: 0 */
-  gradientToOpacity?: number;
+  gradientToOpacity?: number
   /**
    * Vertical extent of the fill gradient (0–1). `1` fades across the full
    * height; lower values compress the gradient toward the top.
    */
-  gradientSpan?: number;
+  gradientSpan?: number
   /**
    * Fade the area fill (and stroke) toward transparent at the chart edges.
    * - `true` fades both edges, `false` disables the fade entirely.
@@ -72,64 +65,64 @@ export interface AreaProps {
    *   (0–50); `0` turns that side off. The presets use 15%.
    * Default: false
    */
-  fadeEdges?: FadeEdges;
+  fadeEdges?: FadeEdges
   /**
    * Fade the fill out over the bottom N% of the area height (0–100). `100`
    * fades across the full height, `0` keeps the fill flat. When set, it
    * replaces `gradientToOpacity` / `gradientSpan`.
    */
-  fadeBottom?: number;
+  fadeBottom?: number
   /** Render scatter-style circle markers at each data point. Default: false */
-  showMarkers?: boolean;
+  showMarkers?: boolean
   /** Marker styling (same options as Scatter). */
-  markers?: SeriesPointMarkerStyle;
+  markers?: SeriesPointMarkerStyle
   /** Show smart formatted values above data points. Default: false. */
-  showValue?: boolean;
+  showValue?: boolean
   /** Preferred minimum labels per series, subject to available space. Default: 2. */
-  valueLabelMinCount?: number;
+  valueLabelMinCount?: number
   /** Maximum labels per series. Zero hides labels; omitted uses available width. */
-  valueLabelMaxCount?: number;
+  valueLabelMaxCount?: number
   /** Format values displayed above data points. */
-  valueLabelFormatter?: (value: number) => string;
+  valueLabelFormatter?: (value: number) => string
   /** Text color for values displayed above data points. Default: same as stroke. */
-  valueLabelColor?: string;
+  valueLabelColor?: string
   /** Fade value labels with the chart edges. Default: false. */
-  fadeValueLabels?: boolean;
+  fadeValueLabels?: boolean
   /**
    * Data index from which the line stroke becomes dashed (inclusive).
    * Useful for projecting incomplete periods, e.g. dashed from yesterday through today.
    */
-  dashFromIndex?: number;
+  dashFromIndex?: number
   /** Dash pattern for the tail segment when `dashFromIndex` is set. Default: "6,4" */
-  dashArray?: string;
+  dashArray?: string
   /**
    * Join the area across rows whose value is missing (`null`, `undefined`,
    * `NaN`). `false` leaves a gap there instead. Default: true
    */
-  connectNulls?: boolean;
+  connectNulls?: boolean
   /** Pulse stroke color while chart is loading. Default: var(--foreground) */
-  loadingStroke?: string;
+  loadingStroke?: string
   /** Pulse stroke opacity while chart is loading. Default: 0.5 */
-  loadingStrokeOpacity?: number;
+  loadingStrokeOpacity?: number
   /**
    * Show the loading pulse overlay. Default: follows chart loading phase.
    * Set `false` to disable even during loading.
    */
-  loading?: boolean;
+  loading?: boolean
   /** Override pulse animation mode (loop / exit / enter). */
-  loadingPulseMode?: LineLoadingPulseMode;
+  loadingPulseMode?: LineLoadingPulseMode
   /**
    * Loading animation while the chart is in loading status: the default
    * traveling `"pulse"`, or a diagonal `"sweep"` shimmer across the skeleton
    * area. Default: `"pulse"`.
    */
-  loadingStyle?: LoadingStyle;
+  loadingStyle?: LoadingStyle
   /**
    * Dither the fill: dense under the curve, breaking into pixels toward the
    * baseline, over a faint tint of `fill` (`tint`, which replaces
    * `fillOpacity`). `true` uses the defaults; pass options to tune it.
    */
-  dither?: boolean | AreaDitherOptions;
+  dither?: boolean | AreaDitherOptions
 }
 
 export interface AreaDitherOptions extends DitherOptions {
@@ -138,36 +131,32 @@ export interface AreaDitherOptions extends DitherOptions {
    * sparse); 1 → density follows depth under the curve (always solid right
    * under the line). Default: 0.35
    */
-  relative?: number;
+  relative?: number
 }
 
 function useAreaLoadingPulseState(
   chartPhase: ChartPhase,
   loading: boolean | undefined,
   loadingPulseMode: LineLoadingPulseMode | undefined,
-  notifyLoadingPulseComplete?: () => void
+  notifyLoadingPulseComplete?: () => void,
 ) {
-  const phasePulseMode = resolveLineLoadingPulseMode(chartPhase);
+  const phasePulseMode = resolveLineLoadingPulseMode(chartPhase)
   const pulseMode =
-    loading === false
-      ? null
-      : (loadingPulseMode ?? (loading === true ? "loop" : phasePulseMode));
-  const showLoadingPulse = pulseMode != null;
+    loading === false ? null : (loadingPulseMode ?? (loading === true ? "loop" : phasePulseMode))
+  const showLoadingPulse = pulseMode != null
   const showSeriesContent =
-    chartPhase === "revealing" ||
-    chartPhase === "ready" ||
-    chartPhase === "exitingReady";
-  const [pulseEpoch, setPulseEpoch] = useState(0);
+    chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady"
+  const [pulseEpoch, setPulseEpoch] = useState(0)
 
   const handleLoadingPulseComplete = useCallback(() => {
     if (pulseMode === "loop") {
       window.setTimeout(() => {
-        setPulseEpoch((epoch) => epoch + 1);
-      }, LINE_LOADING_LOOP_PAUSE_MS);
-      return;
+        setPulseEpoch((epoch) => epoch + 1)
+      }, LINE_LOADING_LOOP_PAUSE_MS)
+      return
     }
-    notifyLoadingPulseComplete?.();
-  }, [notifyLoadingPulseComplete, pulseMode]);
+    notifyLoadingPulseComplete?.()
+  }, [notifyLoadingPulseComplete, pulseMode])
 
   return {
     handleLoadingPulseComplete,
@@ -175,7 +164,7 @@ function useAreaLoadingPulseState(
     pulseEpoch,
     showLoadingPulse,
     showSeriesContent,
-  };
+  }
 }
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: mirrors Line series layout (fill, stroke, dash, markers, pulse)
@@ -222,128 +211,108 @@ export function Area({
     lines,
     chartPhase,
     notifyLoadingPulseComplete,
-  } = useChartStable();
-  const yScale = useYScale(yAxisId);
-  const {
-    handleLoadingPulseComplete,
-    pulseMode,
-    pulseEpoch,
-    showLoadingPulse,
-    showSeriesContent,
-  } = useAreaLoadingPulseState(
-    chartPhase,
-    loading,
-    loadingPulseMode,
-    notifyLoadingPulseComplete
-  );
+  } = useChartStable()
+  const yScale = useYScale(yAxisId)
+  const { handleLoadingPulseComplete, pulseMode, pulseEpoch, showLoadingPulse, showSeriesContent } =
+    useAreaLoadingPulseState(chartPhase, loading, loadingPulseMode, notifyLoadingPulseComplete)
 
   const seriesIndex = useMemo(() => {
-    const index = lines.findIndex((line) => line.dataKey === dataKey);
-    return index >= 0 ? index : 0;
-  }, [lines, dataKey]);
+    const index = lines.findIndex((line) => line.dataKey === dataKey)
+    return index >= 0 ? index : 0
+  }, [lines, dataKey])
   // Stacked areas (`AreaChart stacked`) draw between hidden edge keys.
-  const seriesConfig = lines.find((line) => line.dataKey === dataKey);
-  const plotKey = seriesConfig?.plotKey ?? dataKey;
-  const baseKey = seriesConfig?.baseKey;
+  const seriesConfig = lines.find((line) => line.dataKey === dataKey)
+  const plotKey = seriesConfig?.plotKey ?? dataKey
+  const baseKey = seriesConfig?.baseKey
 
-  const pathRef = useRef<SVGPathElement>(null);
-  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
+  const pathRef = useRef<SVGPathElement>(null)
+  const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length)
   const { pathLength, pathD } = usePathStrokeMetrics(
     pathRef,
-    [
-      renderData,
-      innerWidth,
-      dashFromIndex,
-      showLine,
-      showSeriesContent,
-      showLoadingPulse,
-    ],
+    [renderData, innerWidth, dashFromIndex, showLine, showSeriesContent, showLoadingPulse],
     // Only the dash tail and loading pulse read the metrics; outside the
     // resting "ready" phase keep measuring so a pulse starts on a fresh path.
-    hasDashTail || showLoadingPulse || chartPhase !== "ready"
-  );
+    hasDashTail || showLoadingPulse || chartPhase !== "ready",
+  )
 
   // Unique IDs for this area
-  const uniqueId = useId();
-  const treatment = useAtomValue(chartTreatmentAtom);
-  const comet = treatment === "comet";
-  const ticks = treatment === "ticks";
-  const gradientId = `area-gradient-${dataKey}-${uniqueId}`;
-  const strokeGradientId = `area-stroke-gradient-${dataKey}-${uniqueId}`;
-  const edgeMaskId = `area-edge-mask-${dataKey}-${uniqueId}`;
-  const edgeGradientId = `${edgeMaskId}-gradient`;
+  const uniqueId = useId()
+  const treatment = useAtomValue(chartTreatmentAtom)
+  const comet = treatment === "comet"
+  const ticks = treatment === "ticks"
+  const gradientId = `area-gradient-${dataKey}-${uniqueId}`
+  const strokeGradientId = `area-stroke-gradient-${dataKey}-${uniqueId}`
+  const edgeMaskId = `area-edge-mask-${dataKey}-${uniqueId}`
+  const edgeGradientId = `${edgeMaskId}-gradient`
 
-  const isPatternFill = fill.startsWith("url(");
-  const ditherConfig = useMemo(() => resolveDither(dither ?? comet), [dither, comet]);
-  const useHatch = treatment === "patterned" && !isPatternFill && !ditherConfig;
-  const hatchId = `${gradientId}-hatch`;
-  const ditherRelative =
-    typeof dither === "object" ? (dither.relative ?? 0.35) : 0.35;
-  const ditherClipId = `area-dither-clip-${dataKey}-${uniqueId}`;
-  const solidFillOpacity = ditherConfig ? ditherConfig.tint : fillOpacity;
-  const showSolidFill = isPatternFill || solidFillOpacity > 0;
-  const showAreaFill = showSolidFill || useHatch || ditherConfig !== null;
-  const areaFill = isPatternFill ? fill : `url(#${gradientId})`;
+  const isPatternFill = fill.startsWith("url(")
+  const ditherConfig = useMemo(() => resolveDither(dither ?? comet), [dither, comet])
+  const useHatch = treatment === "patterned" && !isPatternFill && !ditherConfig
+  const hatchId = `${gradientId}-hatch`
+  const ditherRelative = typeof dither === "object" ? (dither.relative ?? 0.35) : 0.35
+  const ditherClipId = `area-dither-clip-${dataKey}-${uniqueId}`
+  const solidFillOpacity = ditherConfig ? ditherConfig.tint : fillOpacity
+  const showSolidFill = isPatternFill || solidFillOpacity > 0
+  const showAreaFill = showSolidFill || useHatch || ditherConfig !== null
+  const areaFill = isPatternFill ? fill : `url(#${gradientId})`
 
   // Resolved stroke color (defaults to fill; pattern URLs need a real color)
-  const resolvedStroke =
-    stroke || (isPatternFill ? chartCssVars.linePrimary : fill);
+  const resolvedStroke = stroke || (isPatternFill ? chartCssVars.linePrimary : fill)
 
   const getY = useCallback(
     (d: Record<string, unknown>) => {
-      const value = d[plotKey];
-      return typeof value === "number" ? (yScale(value) ?? 0) : 0;
+      const value = d[plotKey]
+      return typeof value === "number" ? (yScale(value) ?? 0) : 0
     },
-    [plotKey, yScale]
-  );
+    [plotKey, yScale],
+  )
   const getY0 = useMemo(
     () =>
       baseKey
         ? (d: Record<string, unknown>) => {
-            const value = d[baseKey];
-            return typeof value === "number" ? (yScale(value) ?? 0) : 0;
+            const value = d[baseKey]
+            return typeof value === "number" ? (yScale(value) ?? 0) : 0
           }
         : undefined,
-    [baseKey, yScale]
-  );
+    [baseKey, yScale],
+  )
   const isDefined = useCallback(
     (d: Record<string, unknown>) => {
-      const value = d[dataKey];
-      return typeof value === "number" && Number.isFinite(value);
+      const value = d[dataKey]
+      return typeof value === "number" && Number.isFinite(value)
     },
-    [dataKey]
-  );
+    [dataKey],
+  )
   // Joining skips missing rows; gap mode keeps them and breaks the path.
   const pathData = useMemo(
     () => (connectNulls ? renderData.filter(isDefined) : renderData),
-    [connectNulls, isDefined, renderData]
-  );
-  const defined = connectNulls ? undefined : isDefined;
+    [connectNulls, isDefined, renderData],
+  )
+  const defined = connectNulls ? undefined : isDefined
 
   // The stroke gradient is only emitted when at least one edge fades, so fall
   // back to the resolved solid color otherwise — avoids an invalid url(#...).
-  const fadeSides = resolveFadeSides(fadeEdges);
-  const useViewportEdgeFade = fadeSides.any && !isPatternFill;
-  let strokePaint = resolvedStroke;
+  const fadeSides = resolveFadeSides(fadeEdges)
+  const useViewportEdgeFade = fadeSides.any && !isPatternFill
+  let strokePaint = resolvedStroke
   if (!useViewportEdgeFade && fadeSides.any) {
-    strokePaint = `url(#${strokeGradientId})`;
+    strokePaint = `url(#${strokeGradientId})`
   }
-  const highlightEnabled =
-    showHighlight && showLine && !showLoadingPulse && showSeriesContent;
-  const showSeriesStroke = showSeriesContent && showLine;
-  let visibleStroke = "transparent";
+  const highlightEnabled = showHighlight && showLine && !showLoadingPulse && showSeriesContent
+  const showSeriesStroke = showSeriesContent && showLine
+  let visibleStroke = "transparent"
   if (showSeriesStroke && !hasDashTail) {
-    visibleStroke = strokePaint;
+    visibleStroke = strokePaint
   }
-  const shouldMeasurePath = showLine && (showSeriesContent || showLoadingPulse);
-  const showFill = showSeriesContent && showAreaFill;
+  const shouldMeasurePath = showLine && (showSeriesContent || showLoadingPulse)
+  const showFill = showSeriesContent && showAreaFill
 
   // Fill and stroke `d` only change with their inputs, so re-renders for
   // other reasons reuse them. Hidden layers skip the work, as before.
   const getX = useCallback(
     (d: Record<string, unknown>) => xScale(xAccessor(d)) ?? 0,
-    [xAccessor, xScale]
-  );
+    [xAccessor, xScale],
+  )
   const areaPathD = useMemo(
     () =>
       showFill
@@ -356,26 +325,23 @@ export function Area({
             yScale,
           })
         : "",
-    [curve, defined, getX, getY, getY0, pathData, showFill, yScale]
-  );
+    [curve, defined, getX, getY, getY0, pathData, showFill, yScale],
+  )
   const strokePathD = useMemo(
-    () =>
-      shouldMeasurePath
-        ? linePathD(pathData, { curve, defined, x: getX, y: getY })
-        : "",
-    [curve, defined, getX, getY, pathData, shouldMeasurePath]
-  );
+    () => (shouldMeasurePath ? linePathD(pathData, { curve, defined, x: getX, y: getY }) : ""),
+    [curve, defined, getX, getY, pathData, shouldMeasurePath],
+  )
 
   const ditherPathD = useMemo(() => {
     if (!(ditherConfig && showFill)) {
-      return "";
+      return ""
     }
-    const floor = Math.min(innerHeight, yScale(0) ?? innerHeight);
+    const floor = Math.min(innerHeight, yScale(0) ?? innerHeight)
     const points = pathData.filter(isDefined).map((d) => ({
       x: getX(d),
       y: getY(d),
       y0: getY0 ? getY0(d) : floor,
-    }));
+    }))
     return areaDitherPath(points, {
       width: innerWidth,
       cell: ditherConfig.cell,
@@ -383,7 +349,7 @@ export function Area({
       gamma: ditherConfig.gamma,
       matrix: ditherConfig.matrix,
       relative: ditherRelative,
-    });
+    })
   }, [
     ditherConfig,
     ditherRelative,
@@ -396,15 +362,12 @@ export function Area({
     pathData,
     showFill,
     yScale,
-  ]);
-  const ditherInk =
-    ditherConfig?.color ?? (isPatternFill ? chartCssVars.linePrimary : fill);
+  ])
+  const ditherInk = ditherConfig?.color ?? (isPatternFill ? chartCssVars.linePrimary : fill)
 
   const seriesLayers = (
     <>
-      {showFill && showSolidFill ? (
-        <path d={areaPathD} fill={areaFill} />
-      ) : null}
+      {showFill && showSolidFill ? <path d={areaPathD} fill={areaFill} /> : null}
       {showFill && useHatch && <path d={areaPathD} fill={`url(#${hatchId})`} />}
       {showFill && ditherPathD ? (
         <g data-slot="area-dither" pointerEvents="none">
@@ -447,17 +410,24 @@ export function Area({
         </>
       ) : null}
     </>
-  );
+  )
 
   // Sweep style owns all loading modes (loop + the exit/enter transitions),
   // drawing its own silhouette; the pulse covers the default style.
-  const sweepLoading =
-    showLoadingPulse && innerWidth > 0 && loadingStyle === "sweep";
-  const pulseLoading = showLoadingPulse && innerWidth > 0 && !sweepLoading;
+  const sweepLoading = showLoadingPulse && innerWidth > 0 && loadingStyle === "sweep"
+  const pulseLoading = showLoadingPulse && innerWidth > 0 && !sweepLoading
 
   return (
     <>
-      {useHatch && <PatternPreset id={hatchId} preset={chartHatch(seriesIndex)} color={resolvedStroke} opacity={0.55} strokeWidth={1.25} />}
+      {useHatch && (
+        <PatternPreset
+          id={hatchId}
+          preset={chartHatch(seriesIndex)}
+          color={resolvedStroke}
+          opacity={0.55}
+          strokeWidth={1.25}
+        />
+      )}
       <AreaGradientDefs
         edgeGradientId={edgeGradientId}
         edgeMaskId={edgeMaskId}
@@ -475,16 +445,8 @@ export function Area({
         strokeGradientId={strokeGradientId}
       />
 
-      <SeriesHoverDim
-        dimOpacity={0.6}
-        enabled={showHighlight}
-        seriesIndex={seriesIndex}
-      >
-        {useViewportEdgeFade ? (
-          <g mask={`url(#${edgeMaskId})`}>{seriesLayers}</g>
-        ) : (
-          seriesLayers
-        )}
+      <SeriesHoverDim dimOpacity={0.6} enabled={showHighlight} seriesIndex={seriesIndex}>
+        {useViewportEdgeFade ? <g mask={`url(#${edgeMaskId})`}>{seriesLayers}</g> : seriesLayers}
       </SeriesHoverDim>
 
       {/* Highlight segment on hover — isolated hover subscriber. */}
@@ -500,14 +462,21 @@ export function Area({
         <SeriesMarkers
           animate={animate}
           dataKey={dataKey}
-          {...(ticks ? { shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const : {})}
+          {...(ticks ? ({ shape: "tick", radius: 3, enterBlur: 0, inactiveBlur: 0 } as const) : {})}
           {...markers}
           fill={markers?.fill ?? resolvedStroke}
           stroke={markers?.stroke ?? markers?.fill ?? resolvedStroke}
         />
       ) : null}
 
-      {comet && showSeriesStroke && <LineSeriesTerminalMarker dataKey={dataKey} yAxisId={yAxisId} stroke={resolvedStroke} radius={3} />}
+      {comet && showSeriesStroke && (
+        <LineSeriesTerminalMarker
+          dataKey={dataKey}
+          yAxisId={yAxisId}
+          stroke={resolvedStroke}
+          radius={3}
+        />
+      )}
 
       {sweepLoading ? (
         <LineLoadingSweep
@@ -534,9 +503,9 @@ export function Area({
         />
       ) : null}
     </>
-  );
+  )
 }
 
-Area.displayName = "Area";
+Area.displayName = "Area"
 
-export default Area;
+export default Area

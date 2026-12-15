@@ -1,143 +1,143 @@
-"use client";
+"use client"
 
-import { type CurveFactory, curveLinear } from "d3-shape";
-import { m } from "motion/react";
-import { type ReactNode, useCallback, useId, useMemo } from "react";
-import { useChartStable, useYScale } from "./chart-context";
-import { LinePath, linePathD } from "./line-path";
-import { type PatternPresetId, renderPatternPreset } from "./pattern-preset";
+import { type CurveFactory, curveLinear } from "d3-shape"
+import { m } from "motion/react"
+import { type ReactNode, useCallback, useId, useMemo } from "react"
+import { useChartStable, useYScale } from "./chart-context"
+import { LinePath, linePathD } from "./line-path"
+import { type PatternPresetId, renderPatternPreset } from "./pattern-preset"
 import {
   buildHorizontalTangentBezierPath,
   type ProjectionCurveKind,
   type ProjectionPoint,
   projectionCrossingX,
-} from "./projection-utils";
+} from "./projection-utils"
 
-export type ProjectionStrokeStyle = "solid" | "gradient";
+export type ProjectionStrokeStyle = "solid" | "gradient"
 
 /** Fill under the projection segment, down to the plot baseline. */
-export type ProjectionAreaFill = "none" | "solid" | "gradient" | "pattern";
+export type ProjectionAreaFill = "none" | "solid" | "gradient" | "pattern"
 
 export interface ProjectionLineProps {
   /** Projection path points — anchor (last data row) + horizon end. */
-  data: ProjectionPoint[];
+  data: ProjectionPoint[]
   /** Y-scale group id. Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /** Solid stroke color. Default: var(--chart-3) */
-  stroke?: string;
+  stroke?: string
   /** Solid or path-aligned gradient stroke. Default: solid */
-  strokeStyle?: ProjectionStrokeStyle;
+  strokeStyle?: ProjectionStrokeStyle
   /** Gradient start color when `strokeStyle` is gradient. Default: `stroke` */
-  gradientStart?: string;
+  gradientStart?: string
   /** Gradient end color when `strokeStyle` is gradient. Default: var(--chart-5) */
-  gradientEnd?: string;
+  gradientEnd?: string
   /** Stroke width. Default: 2 */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Straight segment or horizontal-tangent S-curve. Default: linear */
-  curveKind?: ProjectionCurveKind;
+  curveKind?: ProjectionCurveKind
   /** Advanced curve override (used when `curveKind` is omitted). */
-  curve?: CurveFactory;
+  curve?: CurveFactory
   /** Dash pattern. Default: "6,4" */
-  strokeDasharray?: string;
+  strokeDasharray?: string
   /** Stroke opacity. Default: 1 */
-  strokeOpacity?: number;
+  strokeOpacity?: number
   /** Show horizon endpoint marker. Default: true */
-  showEndMarker?: boolean;
+  showEndMarker?: boolean
   /** @deprecated Use `showEndMarker`. */
-  showEndpoints?: boolean;
+  showEndpoints?: boolean
   /** Endpoint marker radius. Default: 5 */
-  endpointRadius?: number;
+  endpointRadius?: number
   /**
    * Horizon marker fill. Default: the end colour (a solid dot). Pass
    * `var(--background)` for a hollow ring.
    */
-  endMarkerFill?: string;
+  endMarkerFill?: string
   /** Print the horizon value above the end marker. Default: false */
-  showEndLabel?: boolean;
+  showEndLabel?: boolean
   /** Formats the end label. Default: `toLocaleString()` */
-  formatEndLabel?: (value: number) => string;
+  formatEndLabel?: (value: number) => string
   /** End label colour. Default: the end colour */
-  endLabelColor?: string;
+  endLabelColor?: string
   /** Fill under the projection, down to the baseline. Default: `"none"` */
-  areaFill?: ProjectionAreaFill;
+  areaFill?: ProjectionAreaFill
   /** Area colour. Default: the end colour (`gradientEnd` or `stroke`) */
-  areaColor?: string;
+  areaColor?: string
   /** Default: 0.12 for `solid`, 0.3 for `gradient`, 0.5 for `pattern`. */
-  areaOpacity?: number;
+  areaOpacity?: number
   /**
    * Fade the area out over the bottom N% of its height (0–100). Default: 100
    * for `gradient`, 0 otherwise — set it on `pattern` for a fading hatch.
    */
-  areaFadeBottom?: number;
+  areaFadeBottom?: number
   /** Pattern preset when `areaFill` is `"pattern"`. Default: `"diagonal-up"` */
-  areaPattern?: PatternPresetId;
+  areaPattern?: PatternPresetId
   /** Default: 1.5 */
-  areaPatternScale?: number;
+  areaPatternScale?: number
   /**
    * `pattern` only — opacity of a gradient wash painted under the pattern
    * (fades out over the full height). Default: 0
    */
-  areaPatternTint?: number;
+  areaPatternTint?: number
   /**
    * Goal value: draws a dashed horizontal line across the plot and a marker
    * where the projection crosses it.
    */
-  target?: number;
+  target?: number
   /** Target line colour. Default: `var(--muted-foreground)` */
-  targetStroke?: string;
+  targetStroke?: string
   /** Default: `"4,4"` */
-  targetDasharray?: string;
+  targetDasharray?: string
   /** Default: 0.6 */
-  targetStrokeOpacity?: number;
+  targetStrokeOpacity?: number
   /** Ring on the target crossing. Default: true (when `target` is set) */
-  showTargetMarker?: boolean;
+  showTargetMarker?: boolean
   /**
    * Dashed vertical guides at the hand-off (anchor) and the target crossing.
    * Default: false
    */
-  showGuides?: boolean;
+  showGuides?: boolean
   /** Guide colour. Default: `var(--muted-foreground)` */
-  guideStroke?: string;
+  guideStroke?: string
   /** Default: 0.35 */
-  guideStrokeOpacity?: number;
-  className?: string;
+  guideStrokeOpacity?: number
+  className?: string
 }
 
-const ENTER_FADE = { duration: 0.42, ease: "easeOut" as const };
-const LABEL_GAP = 8;
-const LABEL_FONT_SIZE = 12;
+const ENTER_FADE = { duration: 0.42, ease: "easeOut" as const }
+const LABEL_GAP = 8
+const LABEL_FONT_SIZE = 12
 
 function defaultAreaOpacity(areaFill: ProjectionAreaFill): number {
   if (areaFill === "pattern") {
-    return 0.5;
+    return 0.5
   }
   if (areaFill === "gradient") {
-    return 0.3;
+    return 0.3
   }
-  return 0.12;
+  return 0.12
 }
 
 function verticalFadeStops(fadeBottom: number) {
-  const zone = Math.min(100, Math.max(0, fadeBottom)) / 100;
+  const zone = Math.min(100, Math.max(0, fadeBottom)) / 100
   return [
     { offset: 0, opacity: 1 },
     { offset: 1 - zone, opacity: 1 },
     { offset: 1, opacity: zone > 0 ? 0 : 1 },
-  ];
+  ]
 }
 
 interface ProjectionAreaProps {
-  d: string;
-  uid: string;
-  top: number;
-  bottom: number;
-  areaFill: Exclude<ProjectionAreaFill, "none">;
-  color: string;
-  opacity?: number;
-  fadeBottom?: number;
-  pattern: PatternPresetId;
-  patternScale: number;
-  patternTint: number;
+  d: string
+  uid: string
+  top: number
+  bottom: number
+  areaFill: Exclude<ProjectionAreaFill, "none">
+  color: string
+  opacity?: number
+  fadeBottom?: number
+  pattern: PatternPresetId
+  patternScale: number
+  patternTint: number
 }
 
 function ProjectionArea({
@@ -153,26 +153,26 @@ function ProjectionArea({
   patternScale,
   patternTint,
 }: ProjectionAreaProps) {
-  const resolvedOpacity = opacity ?? defaultAreaOpacity(areaFill);
-  const resolvedFade = fadeBottom ?? (areaFill === "gradient" ? 100 : 0);
-  const tint = areaFill === "pattern" ? patternTint : 0;
-  const fadeId = `chart-projection-area-fade-${uid}`;
-  const maskId = `chart-projection-area-mask-${uid}`;
-  const tintId = `chart-projection-area-tint-${uid}`;
-  const patternId = `chart-projection-area-pattern-${uid}`;
-  const span = { gradientUnits: "userSpaceOnUse" as const, x1: 0, x2: 0 };
-  const useFade = resolvedFade > 0;
+  const resolvedOpacity = opacity ?? defaultAreaOpacity(areaFill)
+  const resolvedFade = fadeBottom ?? (areaFill === "gradient" ? 100 : 0)
+  const tint = areaFill === "pattern" ? patternTint : 0
+  const fadeId = `chart-projection-area-fade-${uid}`
+  const maskId = `chart-projection-area-mask-${uid}`
+  const tintId = `chart-projection-area-tint-${uid}`
+  const patternId = `chart-projection-area-pattern-${uid}`
+  const span = { gradientUnits: "userSpaceOnUse" as const, x1: 0, x2: 0 }
+  const useFade = resolvedFade > 0
   const patternNode: ReactNode =
     areaFill === "pattern"
       ? renderPatternPreset(pattern, patternId, {
           color,
           scale: patternScale,
         })
-      : null;
+      : null
 
-  let fill = color;
+  let fill = color
   if (areaFill === "pattern" && patternNode) {
-    fill = `url(#${patternId})`;
+    fill = `url(#${patternId})`
   }
 
   return (
@@ -211,17 +211,17 @@ function ProjectionArea({
         opacity={resolvedOpacity}
       />
     </>
-  );
+  )
 }
 
 function resolveVisibleEndX(
   endX: number,
   innerWidth: number,
   endpointRadius: number,
-  strokeWidth: number
+  strokeWidth: number,
 ): number {
-  const edgePadding = endpointRadius + strokeWidth * 0.5 + 1;
-  return Math.min(endX, Math.max(0, innerWidth - edgePadding));
+  const edgePadding = endpointRadius + strokeWidth * 0.5 + 1
+  return Math.min(endX, Math.max(0, innerWidth - edgePadding))
 }
 
 function renderProjectionStroke({
@@ -234,40 +234,40 @@ function renderProjectionStroke({
   linearPath,
   strokeProps,
 }: {
-  bezierPath: string | null;
-  curve: CurveFactory | undefined;
-  curveKind: ProjectionCurveKind;
-  data: ProjectionPoint[];
-  getX: (point: ProjectionPoint) => number;
-  getY: (point: ProjectionPoint) => number;
-  linearPath: string | null;
+  bezierPath: string | null
+  curve: CurveFactory | undefined
+  curveKind: ProjectionCurveKind
+  data: ProjectionPoint[]
+  getX: (point: ProjectionPoint) => number
+  getY: (point: ProjectionPoint) => number
+  linearPath: string | null
   strokeProps: {
-    stroke: string;
-    strokeDasharray: string;
-    strokeLinecap: "round";
-    strokeOpacity: number;
-    strokeWidth: number;
-  };
+    stroke: string
+    strokeDasharray: string
+    strokeLinecap: "round"
+    strokeOpacity: number
+    strokeWidth: number
+  }
 }) {
   if (curveKind === "bezier" && bezierPath) {
-    return <path d={bezierPath} fill="none" {...strokeProps} />;
+    return <path d={bezierPath} fill="none" {...strokeProps} />
   }
   if (curveKind === "linear" && linearPath) {
-    return <path d={linearPath} fill="none" {...strokeProps} />;
+    return <path d={linearPath} fill="none" {...strokeProps} />
   }
   return (
     <LinePath
       d={linePathD(data, { curve: curve ?? curveLinear, x: getX, y: getY })}
       {...strokeProps}
     />
-  );
+  )
 }
 
 interface ProjectionGeometry {
-  startX: number;
-  startY: number;
-  visibleEndX: number;
-  endY: number;
+  startX: number
+  startY: number
+  visibleEndX: number
+  endY: number
 }
 
 function useProjectionGeometry({
@@ -277,30 +277,24 @@ function useProjectionGeometry({
   endpointRadius,
   strokeWidth,
 }: {
-  data: ProjectionPoint[];
-  yAxisId: string | number | undefined;
-  showMarker: boolean;
-  endpointRadius: number;
-  strokeWidth: number;
+  data: ProjectionPoint[]
+  yAxisId: string | number | undefined
+  showMarker: boolean
+  endpointRadius: number
+  strokeWidth: number
 }) {
-  const { xScale, innerWidth } = useChartStable();
-  const yScale = useYScale(yAxisId);
+  const { xScale, innerWidth } = useChartStable()
+  const yScale = useYScale(yAxisId)
 
-  const getX = useCallback(
-    (point: ProjectionPoint) => xScale(point.date) ?? 0,
-    [xScale]
-  );
-  const getY = useCallback(
-    (point: ProjectionPoint) => yScale(point.value) ?? 0,
-    [yScale]
-  );
+  const getX = useCallback((point: ProjectionPoint) => xScale(point.date) ?? 0, [xScale])
+  const getY = useCallback((point: ProjectionPoint) => yScale(point.value) ?? 0, [yScale])
 
-  const startPoint = data[0];
-  const endPoint = data.at(-1);
+  const startPoint = data[0]
+  const endPoint = data.at(-1)
 
   const geometry = useMemo<ProjectionGeometry | null>(() => {
     if (!(startPoint && endPoint)) {
-      return null;
+      return null
     }
     return {
       startX: getX(startPoint),
@@ -309,42 +303,33 @@ function useProjectionGeometry({
         getX(endPoint),
         innerWidth,
         showMarker ? endpointRadius : 0,
-        strokeWidth
+        strokeWidth,
       ),
       endY: getY(endPoint),
-    };
-  }, [
-    endPoint,
-    endpointRadius,
-    getX,
-    getY,
-    innerWidth,
-    showMarker,
-    startPoint,
-    strokeWidth,
-  ]);
+    }
+  }, [endPoint, endpointRadius, getX, getY, innerWidth, showMarker, startPoint, strokeWidth])
 
-  return { geometry, getX, getY, yScale };
+  return { geometry, getX, getY, yScale }
 }
 
 function projectionSegmentPaths(
   geometry: ProjectionGeometry | null,
-  curveKind: ProjectionCurveKind
+  curveKind: ProjectionCurveKind,
 ) {
   if (!geometry) {
-    return { bezierPath: null, linearPath: null, topPath: null };
+    return { bezierPath: null, linearPath: null, topPath: null }
   }
-  const { startX, startY, visibleEndX, endY } = geometry;
-  const linear = `M ${startX},${startY} L ${visibleEndX},${endY}`;
+  const { startX, startY, visibleEndX, endY } = geometry
+  const linear = `M ${startX},${startY} L ${visibleEndX},${endY}`
   const bezierPath =
     curveKind === "bezier"
       ? buildHorizontalTangentBezierPath(startX, startY, visibleEndX, endY)
-      : null;
+      : null
   return {
     bezierPath,
     linearPath: curveKind === "linear" ? linear : null,
     topPath: bezierPath ?? linear,
-  };
+  }
 }
 
 function ProjectionTargetOverlay({
@@ -363,27 +348,25 @@ function ProjectionTargetOverlay({
   guideStroke,
   guideStrokeOpacity,
 }: {
-  geometry: ProjectionGeometry;
-  targetY: number | null;
-  crossingX: number | null;
-  color: string;
-  markerRadius: number;
-  endpointRadius: number;
-  markerFill: string;
-  showTargetMarker: boolean;
-  showGuides: boolean;
-  targetStroke: string;
-  targetDasharray: string;
-  targetStrokeOpacity: number;
-  guideStroke: string;
-  guideStrokeOpacity: number;
+  geometry: ProjectionGeometry
+  targetY: number | null
+  crossingX: number | null
+  color: string
+  markerRadius: number
+  endpointRadius: number
+  markerFill: string
+  showTargetMarker: boolean
+  showGuides: boolean
+  targetStroke: string
+  targetDasharray: string
+  targetStrokeOpacity: number
+  guideStroke: string
+  guideStrokeOpacity: number
 }) {
-  const { innerWidth, innerHeight } = useChartStable();
-  const targetInPlot =
-    targetY != null && targetY >= 0 && targetY <= innerHeight;
-  const crossing =
-    crossingX != null && targetY != null ? { x: crossingX, y: targetY } : null;
-  const guideXs = [geometry.startX, ...(crossing ? [crossing.x] : [])];
+  const { innerWidth, innerHeight } = useChartStable()
+  const targetInPlot = targetY != null && targetY >= 0 && targetY <= innerHeight
+  const crossing = crossingX != null && targetY != null ? { x: crossingX, y: targetY } : null
+  const guideXs = [geometry.startX, ...(crossing ? [crossing.x] : [])]
 
   return (
     <>
@@ -432,7 +415,7 @@ function ProjectionTargetOverlay({
         </g>
       ) : null}
     </>
-  );
+  )
 }
 
 function ProjectionHorizon({
@@ -448,20 +431,20 @@ function ProjectionHorizon({
   formatLabel,
   labelColor,
 }: {
-  x: number;
-  y: number;
-  value: number;
-  color: string;
-  radius: number;
-  fill: string | undefined;
-  fillOpacity: number;
-  showMarker: boolean;
-  showLabel: boolean;
-  formatLabel?: (value: number) => string;
-  labelColor?: string;
+  x: number
+  y: number
+  value: number
+  color: string
+  radius: number
+  fill: string | undefined
+  fillOpacity: number
+  showMarker: boolean
+  showLabel: boolean
+  formatLabel?: (value: number) => string
+  labelColor?: string
 }) {
-  const hollow = fill != null;
-  const labelBelow = y < radius + LABEL_GAP + LABEL_FONT_SIZE;
+  const hollow = fill != null
+  const labelBelow = y < radius + LABEL_GAP + LABEL_FONT_SIZE
   return (
     <>
       {showMarker ? (
@@ -490,7 +473,7 @@ function ProjectionHorizon({
         </text>
       ) : null}
     </>
-  );
+  )
 }
 
 export function ProjectionLine({
@@ -529,10 +512,10 @@ export function ProjectionLine({
   guideStrokeOpacity = 0.35,
   className,
 }: ProjectionLineProps) {
-  const { chartPhase, innerHeight } = useChartStable();
-  const gradientId = useId().replace(/:/g, "");
-  const showMarker = showEndMarker ?? showEndpoints ?? true;
-  const isGradient = strokeStyle === "gradient";
+  const { chartPhase, innerHeight } = useChartStable()
+  const gradientId = useId().replace(/:/g, "")
+  const showMarker = showEndMarker ?? showEndpoints ?? true
+  const isGradient = strokeStyle === "gradient"
 
   const { geometry, getX, getY, yScale } = useProjectionGeometry({
     data,
@@ -540,15 +523,14 @@ export function ProjectionLine({
     showMarker,
     endpointRadius,
     strokeWidth,
-  });
+  })
 
   const { bezierPath, linearPath, topPath } = useMemo(
     () => projectionSegmentPaths(geometry, curveKind),
-    [curveKind, geometry]
-  );
+    [curveKind, geometry],
+  )
 
-  const targetY =
-    target != null && Number.isFinite(target) ? (yScale(target) ?? null) : null;
+  const targetY = target != null && Number.isFinite(target) ? (yScale(target) ?? null) : null
 
   const crossingX = useMemo(
     () =>
@@ -559,30 +541,28 @@ export function ProjectionLine({
             geometry.visibleEndX,
             geometry.endY,
             targetY,
-            curveKind
+            curveKind,
           )
         : null,
-    [curveKind, geometry, targetY]
-  );
+    [curveKind, geometry, targetY],
+  )
 
   const showStroke =
-    chartPhase === "revealing" ||
-    chartPhase === "ready" ||
-    chartPhase === "exitingReady";
+    chartPhase === "revealing" || chartPhase === "ready" || chartPhase === "exitingReady"
 
   if (data.length < 2 || !geometry) {
-    return null;
+    return null
   }
 
-  const endColor = isGradient ? gradientEnd : stroke;
-  const markerRadius = endpointRadius * 0.85;
+  const endColor = isGradient ? gradientEnd : stroke
+  const markerRadius = endpointRadius * 0.85
   const strokeProps = {
     stroke: isGradient ? `url(#${gradientId})` : stroke,
     strokeDasharray,
     strokeLinecap: "round" as const,
     strokeOpacity,
     strokeWidth,
-  };
+  }
 
   return (
     <m.g
@@ -661,9 +641,9 @@ export function ProjectionLine({
         y={geometry.endY}
       />
     </m.g>
-  );
+  )
 }
 
-ProjectionLine.displayName = "ProjectionLine";
+ProjectionLine.displayName = "ProjectionLine"
 
-export default ProjectionLine;
+export default ProjectionLine

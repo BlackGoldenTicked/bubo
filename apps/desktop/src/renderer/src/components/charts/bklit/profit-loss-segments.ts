@@ -1,37 +1,34 @@
-type SegmentSign = "positive" | "negative";
+type SegmentSign = "positive" | "negative"
 
 export interface ProfitLossSegment {
-  data: Record<string, unknown>[];
-  isPositive: boolean;
+  data: Record<string, unknown>[]
+  isPositive: boolean
 }
 
 function resolveSign(value: number, fallback: SegmentSign): SegmentSign {
   if (value > 0) {
-    return "positive";
+    return "positive"
   }
   if (value < 0) {
-    return "negative";
+    return "negative"
   }
-  return fallback;
+  return fallback
 }
 
-function findInitialSign(
-  data: Record<string, unknown>[],
-  dataKey: string
-): SegmentSign {
+function findInitialSign(data: Record<string, unknown>[], dataKey: string): SegmentSign {
   for (const row of data) {
-    const value = row[dataKey];
+    const value = row[dataKey]
     if (typeof value !== "number") {
-      continue;
+      continue
     }
     if (value > 0) {
-      return "positive";
+      return "positive"
     }
     if (value < 0) {
-      return "negative";
+      return "negative"
     }
   }
-  return "positive";
+  return "positive"
 }
 
 function interpolateZeroCrossing(
@@ -39,20 +36,20 @@ function interpolateZeroCrossing(
   b: Record<string, unknown>,
   dataKey: string,
   xDataKey: string,
-  xAccessor: (d: Record<string, unknown>) => Date
+  xAccessor: (d: Record<string, unknown>) => Date,
 ): Record<string, unknown> {
-  const ya = a[dataKey] as number;
-  const yb = b[dataKey] as number;
-  const t = ya / (ya - yb);
-  const start = xAccessor(a).getTime();
-  const end = xAccessor(b).getTime();
-  const crossDate = new Date(start + t * (end - start));
+  const ya = a[dataKey] as number
+  const yb = b[dataKey] as number
+  const t = ya / (ya - yb)
+  const start = xAccessor(a).getTime()
+  const end = xAccessor(b).getTime()
+  const crossDate = new Date(start + t * (end - start))
 
   return {
     ...a,
     [xDataKey]: crossDate,
     [dataKey]: 0,
-  };
+  }
 }
 
 /** Split a single series into contiguous segments above/below zero. */
@@ -62,31 +59,31 @@ export function splitProfitLossSegments({
   xDataKey = "date",
   xAccessor,
 }: {
-  data: Record<string, unknown>[];
-  dataKey: string;
-  xDataKey?: string;
-  xAccessor: (d: Record<string, unknown>) => Date;
+  data: Record<string, unknown>[]
+  dataKey: string
+  xDataKey?: string
+  xAccessor: (d: Record<string, unknown>) => Date
 }): ProfitLossSegment[] {
   if (data.length === 0) {
-    return [];
+    return []
   }
 
-  const segments: ProfitLossSegment[] = [];
-  let currentSign = findInitialSign(data, dataKey);
-  const firstPoint = data[0];
+  const segments: ProfitLossSegment[] = []
+  let currentSign = findInitialSign(data, dataKey)
+  const firstPoint = data[0]
   if (!firstPoint) {
-    return [];
+    return []
   }
-  let currentSegment: Record<string, unknown>[] = [firstPoint];
+  let currentSegment: Record<string, unknown>[] = [firstPoint]
 
   for (let i = 0; i < data.length - 1; i++) {
-    const a = data[i];
-    const b = data[i + 1];
+    const a = data[i]
+    const b = data[i + 1]
     if (!(a && b)) {
-      continue;
+      continue
     }
-    const ya = a[dataKey] as number;
-    const yb = b[dataKey] as number;
+    const ya = a[dataKey] as number
+    const yb = b[dataKey] as number
 
     if (
       typeof ya === "number" &&
@@ -95,20 +92,20 @@ export function splitProfitLossSegments({
       yb !== 0 &&
       Math.sign(ya) !== Math.sign(yb)
     ) {
-      const cross = interpolateZeroCrossing(a, b, dataKey, xDataKey, xAccessor);
-      currentSegment.push(cross);
+      const cross = interpolateZeroCrossing(a, b, dataKey, xDataKey, xAccessor)
+      currentSegment.push(cross)
       segments.push({
         data: currentSegment,
         isPositive: currentSign === "positive",
-      });
-      currentSegment = [cross, b];
-      currentSign = resolveSign(yb, currentSign);
-      continue;
+      })
+      currentSegment = [cross, b]
+      currentSign = resolveSign(yb, currentSign)
+      continue
     }
 
-    currentSegment.push(b);
+    currentSegment.push(b)
     if (typeof yb === "number" && yb !== 0) {
-      currentSign = resolveSign(yb, currentSign);
+      currentSign = resolveSign(yb, currentSign)
     }
   }
 
@@ -116,8 +113,8 @@ export function splitProfitLossSegments({
     segments.push({
       data: currentSegment,
       isPositive: currentSign === "positive",
-    });
+    })
   }
 
-  return segments;
+  return segments
 }

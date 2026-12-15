@@ -1,13 +1,13 @@
-"use client";
+"use client"
 
-import { memo } from "react";
-import { renderPatternPreset } from "../pattern-preset";
+import { memo } from "react"
+import { renderPatternPreset } from "../pattern-preset"
 import {
   type HeatmapLevelStyle,
   heatmapLevelPatternId,
   heatmapLevelPatternRenderOptions,
   isHeatmapLevelPattern,
-} from "./heatmap-colors";
+} from "./heatmap-colors"
 
 export const HeatmapLegendSwatch = memo(function HeatmapLegendSwatch({
   level,
@@ -15,25 +15,25 @@ export const HeatmapLegendSwatch = memo(function HeatmapLegendSwatch({
   cellSize,
   cornerRadius,
 }: {
-  level: number;
-  style: HeatmapLevelStyle;
-  cellSize: number;
-  cornerRadius: number;
+  level: number
+  style: HeatmapLevelStyle
+  cellSize: number
+  cornerRadius: number
 }) {
   const shellStyle = {
     width: cellSize,
     height: cellSize,
     borderRadius: cornerRadius,
-  };
+  }
 
   if (isHeatmapLevelPattern(style) && style.pattern) {
-    const patternId = heatmapLevelPatternId(level);
+    const patternId = heatmapLevelPatternId(level)
     const patternNode = renderPatternPreset(
       style.pattern,
       patternId,
-      heatmapLevelPatternRenderOptions(style)
-    );
-    const opacity = style.patternOpacity ?? 1;
+      heatmapLevelPatternRenderOptions(style),
+    )
+    const opacity = style.patternOpacity ?? 1
 
     return (
       <span
@@ -41,11 +41,7 @@ export const HeatmapLegendSwatch = memo(function HeatmapLegendSwatch({
         className="block shrink-0 overflow-hidden"
         style={{ ...shellStyle, opacity }}
       >
-        <svg
-          aria-hidden="true"
-          className="block size-full"
-          viewBox={`0 0 ${cellSize} ${cellSize}`}
-        >
+        <svg aria-hidden="true" className="block size-full" viewBox={`0 0 ${cellSize} ${cellSize}`}>
           {patternNode ? <defs>{patternNode}</defs> : null}
           <rect
             fill={patternNode ? `url(#${patternId})` : style.color}
@@ -56,7 +52,7 @@ export const HeatmapLegendSwatch = memo(function HeatmapLegendSwatch({
           />
         </svg>
       </span>
-    );
+    )
   }
 
   return (
@@ -70,7 +66,7 @@ export const HeatmapLegendSwatch = memo(function HeatmapLegendSwatch({
         boxSizing: "border-box",
       }}
     />
-  );
-});
+  )
+})
 
-HeatmapLegendSwatch.displayName = "HeatmapLegendSwatch";
+HeatmapLegendSwatch.displayName = "HeatmapLegendSwatch"

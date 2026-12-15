@@ -1,12 +1,12 @@
-import { arc } from "d3-shape";
+import { arc } from "d3-shape"
 
 interface ArcDatum {
-  innerRadius: number;
-  outerRadius: number;
-  startAngle: number;
-  endAngle: number;
-  cornerRadius: number;
-  padAngle: number;
+  innerRadius: number
+  outerRadius: number
+  startAngle: number
+  endAngle: number
+  cornerRadius: number
+  padAngle: number
 }
 
 // One shared generator whose accessors read from the datum, so per-frame
@@ -19,7 +19,7 @@ const generator = arc<ArcDatum>()
   .startAngle((d) => d.startAngle)
   .endAngle((d) => d.endAngle)
   .cornerRadius((d) => d.cornerRadius)
-  .padAngle((d) => d.padAngle);
+  .padAngle((d) => d.padAngle)
 
 /**
  * SVG path `d` for an annular sector centred on the origin (d3 `arc`
@@ -32,7 +32,7 @@ export function arcPath(
   startAngle: number,
   endAngle: number,
   cornerRadius = 0,
-  padAngle = 0
+  padAngle = 0,
 ): string {
   return (
     generator({
@@ -43,5 +43,5 @@ export function arcPath(
       cornerRadius,
       padAngle,
     }) || ""
-  );
+  )
 }

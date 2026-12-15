@@ -8,10 +8,10 @@
 
 /** Hard ceiling on side-face thickness in px. Capped further by the column gap
  * so depth never bleeds past the next bar's leading edge. */
-export const BAR_DEPTH_MAX_PX = 7;
+export const BAR_DEPTH_MAX_PX = 7
 /** The side parallelogram's back edge lifts by `depth * this ratio`, giving a
  * subtle head-on perspective slope. */
-export const BAR_DEPTH_PERSPECTIVE_RATIO = 0.45;
+export const BAR_DEPTH_PERSPECTIVE_RATIO = 0.45
 
 /**
  * Maximum side-face depth in px for a chart, clamped so depth never spills past
@@ -19,8 +19,8 @@ export const BAR_DEPTH_PERSPECTIVE_RATIO = 0.45;
  * gap); `bandWidth` is a single bar's width. Returns 0 for gapless/dense charts.
  */
 export function barDepthMaxDepth(stepWidth: number, bandWidth: number): number {
-  const gap = Math.max(0, stepWidth - bandWidth);
-  return Math.min(bandWidth * 0.22, Math.max(0, gap - 1), BAR_DEPTH_MAX_PX);
+  const gap = Math.max(0, stepWidth - bandWidth)
+  return Math.min(bandWidth * 0.22, Math.max(0, gap - 1), BAR_DEPTH_MAX_PX)
 }
 
 /**
@@ -35,10 +35,10 @@ export function barDepthMaxDepth(stepWidth: number, bandWidth: number): number {
 export function barDepthAndRise(
   absOffset: number,
   naturalHeight: number,
-  maxDepth: number
+  maxDepth: number,
 ): { depth: number; perspectiveRise: number } {
-  const offset = Math.min(1, Math.max(0, absOffset));
-  const cappedMaxDepth = Math.min(maxDepth, Math.max(0, naturalHeight));
-  const depth = offset * cappedMaxDepth;
-  return { depth, perspectiveRise: depth * BAR_DEPTH_PERSPECTIVE_RATIO };
+  const offset = Math.min(1, Math.max(0, absOffset))
+  const cappedMaxDepth = Math.min(maxDepth, Math.max(0, naturalHeight))
+  const depth = offset * cappedMaxDepth
+  return { depth, perspectiveRise: depth * BAR_DEPTH_PERSPECTIVE_RATIO }
 }

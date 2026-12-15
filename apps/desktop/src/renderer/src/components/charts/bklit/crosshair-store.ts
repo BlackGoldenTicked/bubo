@@ -1,46 +1,40 @@
-"use client";
+"use client"
 
 /** Cursor y published by `ChartCrosshair`, read by the matching `YAxis`. */
 export interface CrosshairYState {
   /** Plot-relative y of the cursor. */
-  y: number;
+  y: number
   /** Normalised `yAxisId` the value pill sits on. */
-  axisId: string;
+  axisId: string
 }
 
 interface CrosshairStore {
-  state: CrosshairYState | null;
-  listeners: Set<() => void>;
+  state: CrosshairYState | null
+  listeners: Set<() => void>
 }
 
 // Keyed by chart container: `ChartCrosshair` and `YAxis` are siblings with no
 // shared provider, but both portal into the same container element.
-const stores = new WeakMap<HTMLElement, CrosshairStore>();
+const stores = new WeakMap<HTMLElement, CrosshairStore>()
 
 function getStore(container: HTMLElement): CrosshairStore {
-  let store = stores.get(container);
+  let store = stores.get(container)
   if (!store) {
-    store = { state: null, listeners: new Set() };
-    stores.set(container, store);
+    store = { state: null, listeners: new Set() }
+    stores.set(container, store)
   }
-  return store;
+  return store
 }
 
-export function setCrosshairY(
-  container: HTMLElement,
-  state: CrosshairYState | null
-) {
-  const store = getStore(container);
-  const prev = store.state;
-  if (
-    prev === state ||
-    (prev && state && prev.y === state.y && prev.axisId === state.axisId)
-  ) {
-    return;
+export function setCrosshairY(container: HTMLElement, state: CrosshairYState | null) {
+  const store = getStore(container)
+  const prev = store.state
+  if (prev === state || (prev && state && prev.y === state.y && prev.axisId === state.axisId)) {
+    return
   }
-  store.state = state;
+  store.state = state
   for (const listener of store.listeners) {
-    listener();
+    listener()
   }
 }
 
@@ -51,19 +45,19 @@ export function setCrosshairY(
  */
 export function subscribeCrosshair(
   container: HTMLElement,
-  listener: (state: CrosshairYState | null) => void
+  listener: (state: CrosshairYState | null) => void,
 ): () => void {
-  const store = getStore(container);
-  const notify = () => listener(store.state);
-  store.listeners.add(notify);
-  notify();
+  const store = getStore(container)
+  const notify = () => listener(store.state)
+  store.listeners.add(notify)
+  notify()
   return () => {
-    store.listeners.delete(notify);
-  };
+    store.listeners.delete(notify)
+  }
 }
 
 /** Fade zone (px) beyond the pill edge — matches the x-axis date ticker. */
-const TICK_FADE_BUFFER = 20;
+const TICK_FADE_BUFFER = 20
 
 /**
  * Tick label opacity under the crosshair value pill: hidden beneath it,
@@ -74,17 +68,17 @@ export function crosshairTickOpacity(
   state: CrosshairYState | null,
   axisId: string,
   tickY: number,
-  pillHalfHeight: number
+  pillHalfHeight: number,
 ): number {
   if (!state || state.axisId !== axisId) {
-    return 1;
+    return 1
   }
-  const distance = Math.abs(tickY - state.y);
+  const distance = Math.abs(tickY - state.y)
   if (distance < pillHalfHeight) {
-    return 0;
+    return 0
   }
   if (distance < pillHalfHeight + TICK_FADE_BUFFER) {
-    return (distance - pillHalfHeight) / TICK_FADE_BUFFER;
+    return (distance - pillHalfHeight) / TICK_FADE_BUFFER
   }
-  return 1;
+  return 1
 }

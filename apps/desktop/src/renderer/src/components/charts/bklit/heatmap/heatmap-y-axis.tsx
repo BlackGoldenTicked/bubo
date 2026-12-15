@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import { memo, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { useHeatmap } from "./heatmap-context";
+import { memo, useEffect, useMemo, useState } from "react"
+import { createPortal } from "react-dom"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { useHeatmap } from "./heatmap-context"
 import {
   formatHeatmapYAxisLabel,
   getHeatmapDayLabels,
@@ -11,17 +11,17 @@ import {
   type HeatmapYAxisTickFilter,
   resolveHeatmapRowOpacity,
   shouldShowHeatmapYAxisTick,
-} from "./heatmap-utils";
+} from "./heatmap-utils"
 
 export interface HeatmapYAxisProps {
   /** Additional class name for labels */
-  className?: string;
+  className?: string
   /** Which row ticks to display. Default: `"odd"` (Mon / Wed / Fri). */
-  tickFilter?: HeatmapYAxisTickFilter;
+  tickFilter?: HeatmapYAxisTickFilter
   /** Label format — `"initial"` shows the first letter only (Mon → M). Default: `"full"`. */
-  labelFormat?: HeatmapYAxisLabelFormat;
+  labelFormat?: HeatmapYAxisLabelFormat
   /** Per-row label opacity — mirrors {@link HeatmapCells} `rowOpacity`. */
-  rowOpacity?: number | readonly number[];
+  rowOpacity?: number | readonly number[]
 }
 
 export const HeatmapYAxis = memo(function HeatmapYAxis({
@@ -30,13 +30,12 @@ export const HeatmapYAxis = memo(function HeatmapYAxis({
   labelFormat = "full",
   rowOpacity,
 }: HeatmapYAxisProps) {
-  const { containerRef, margin, binHeight, gap, yScale, weekStartDay } =
-    useHeatmap();
-  const [mounted, setMounted] = useState(false);
+  const { containerRef, margin, binHeight, gap, yScale, weekStartDay } = useHeatmap()
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    setMounted(true)
+  }, [])
 
   const labels = useMemo(
     () =>
@@ -47,12 +46,12 @@ export const HeatmapYAxis = memo(function HeatmapYAxis({
           y: margin.top + yScale(row) + (binHeight - gap) / 2,
         }))
         .filter((tick) => shouldShowHeatmapYAxisTick(tick.row, tickFilter)),
-    [binHeight, gap, labelFormat, margin.top, tickFilter, weekStartDay, yScale]
-  );
+    [binHeight, gap, labelFormat, margin.top, tickFilter, weekStartDay, yScale],
+  )
 
-  const container = containerRef.current;
+  const container = containerRef.current
   if (!(mounted && container)) {
-    return null;
+    return null
   }
 
   return createPortal(
@@ -71,20 +70,17 @@ export const HeatmapYAxis = memo(function HeatmapYAxis({
         }}
       >
         <span
-          className={cn(
-            "whitespace-nowrap text-chart-label text-xs",
-            className
-          )}
+          className={cn("whitespace-nowrap text-chart-label text-xs", className)}
           style={{ opacity: resolveHeatmapRowOpacity(tick.row, rowOpacity) }}
         >
           {tick.label}
         </span>
       </div>
     )),
-    container
-  );
-});
+    container,
+  )
+})
 
-HeatmapYAxis.displayName = "HeatmapYAxis";
+HeatmapYAxis.displayName = "HeatmapYAxis"
 
-export default HeatmapYAxis;
+export default HeatmapYAxis

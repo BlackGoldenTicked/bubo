@@ -1,43 +1,42 @@
-"use client";
+"use client"
 
-import { useCallback, useId } from "react";
-import { useChartStable } from "./chart-context";
-import { scatterJitterOffset, useScatterJitter } from "./scatter-jitter";
-import { SeriesMarkers, type SeriesMarkersProps } from "./series-markers";
+import { useCallback, useId } from "react"
+import { useChartStable } from "./chart-context"
+import { scatterJitterOffset, useScatterJitter } from "./scatter-jitter"
+import { SeriesMarkers, type SeriesMarkersProps } from "./series-markers"
 
 /**
  * How non-active points are de-emphasised while hovering.
  * - `"opacity"` — fade to `inactiveOpacity` (default)
  * - `"blur"` — fade to `inactiveOpacity` and blur by `inactiveBlur` px
  */
-export type ScatterInactiveMode = "opacity" | "blur";
+export type ScatterInactiveMode = "opacity" | "blur"
 
-export interface ScatterProps
-  extends Omit<SeriesMarkersProps, "animate" | "getPointOffset"> {
+export interface ScatterProps extends Omit<SeriesMarkersProps, "animate" | "getPointOffset"> {
   /** Y-scale group id (Recharts `yAxisId`). Default: `"left"`. */
-  yAxisId?: string | number;
+  yAxisId?: string | number
   /** Whether to animate points with clip reveal. Default: true */
-  animate?: boolean;
+  animate?: boolean
   /**
    * Outer ring stroke width in px. Rings are opt-in — set e.g. `2` to draw an
    * offset ring around each point (see `ringGap`). Default: 0 (no ring)
    */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** Opacity for non-active points while hovering. Default: 0.3 */
-  inactiveOpacity?: number;
+  inactiveOpacity?: number
   /** De-emphasis style for non-active points while hovering. Default: "opacity" */
-  inactiveMode?: ScatterInactiveMode;
+  inactiveMode?: ScatterInactiveMode
   /** Blur in px for non-active points when `inactiveMode="blur"`. Default: 2 */
-  inactiveBlur?: number;
+  inactiveBlur?: number
   /**
    * Color each dot by its vertical position using a chart-space linear gradient.
    * Lower values use `from`; higher values use `to`. Default stops: red (bottom) → green (top).
    */
-  yGradient?: boolean | { from?: string; to?: string };
+  yGradient?: boolean | { from?: string; to?: string }
 }
 
-const DEFAULT_Y_GRADIENT_FROM = "var(--chart-negative, var(--color-red-500))";
-const DEFAULT_Y_GRADIENT_TO = "var(--chart-positive, var(--color-emerald-500))";
+const DEFAULT_Y_GRADIENT_FROM = "var(--chart-negative, var(--color-red-500))"
+const DEFAULT_Y_GRADIENT_TO = "var(--chart-positive, var(--color-emerald-500))"
 
 export function Scatter({
   dataKey,
@@ -57,32 +56,32 @@ export function Scatter({
   showActiveHighlight = true,
   yGradient,
 }: ScatterProps) {
-  const { innerHeight } = useChartStable();
-  const jitter = useScatterJitter();
+  const { innerHeight } = useChartStable()
+  const jitter = useScatterJitter()
   const getPointOffset = useCallback(
     (index: number, seriesIndex: number) =>
       jitter ? scatterJitterOffset(jitter, index, seriesIndex) : { x: 0, y: 0 },
-    [jitter]
-  );
+    [jitter],
+  )
 
   const yGradientConfig = (() => {
     if (!yGradient) {
-      return null;
+      return null
     }
     if (yGradient === true) {
-      return { from: DEFAULT_Y_GRADIENT_FROM, to: DEFAULT_Y_GRADIENT_TO };
+      return { from: DEFAULT_Y_GRADIENT_FROM, to: DEFAULT_Y_GRADIENT_TO }
     }
     return {
       from: yGradient.from ?? DEFAULT_Y_GRADIENT_FROM,
       to: yGradient.to ?? DEFAULT_Y_GRADIENT_TO,
-    };
-  })();
+    }
+  })()
 
-  const yGradientId = `scatter-y-gradient-${useId().replace(/:/g, "")}`;
-  const gradientFill = yGradientConfig ? `url(#${yGradientId})` : undefined;
+  const yGradientId = `scatter-y-gradient-${useId().replace(/:/g, "")}`
+  const gradientFill = yGradientConfig ? `url(#${yGradientId})` : undefined
 
-  const resolvedFill = gradientFill ?? fill;
-  const resolvedStroke = stroke ?? (gradientFill ? gradientFill : undefined);
+  const resolvedFill = gradientFill ?? fill
+  const resolvedStroke = stroke ?? (gradientFill ? gradientFill : undefined)
 
   return (
     <>
@@ -119,9 +118,9 @@ export function Scatter({
         strokeWidth={strokeWidth}
       />
     </>
-  );
+  )
 }
 
-Scatter.displayName = "Scatter";
+Scatter.displayName = "Scatter"
 
-export default Scatter;
+export default Scatter

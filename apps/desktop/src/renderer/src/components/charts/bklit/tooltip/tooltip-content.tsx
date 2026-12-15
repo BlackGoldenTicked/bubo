@@ -1,25 +1,25 @@
-"use client";
+"use client"
 
-import type { ReactNode } from "react";
-import { cn } from "@/components/charts/bklit/lib/utils";
-import { intFmt } from "../chart-formatters";
+import type { ReactNode } from "react"
+import { cn } from "@/components/charts/bklit/lib/utils"
+import { intFmt } from "../chart-formatters"
 
 export interface TooltipRow {
-  color: string;
-  label: string;
-  value: string | number;
+  color: string
+  label: string
+  value: string | number
 }
 
 export interface TooltipContentProps {
-  title?: string;
-  rows: TooltipRow[];
+  title?: string
+  rows: TooltipRow[]
   /** Optional additional content (e.g., markers) */
-  children?: ReactNode;
+  children?: ReactNode
 }
 
 export interface TooltipHeaderProps {
-  children: ReactNode;
-  className?: string;
+  children: ReactNode
+  className?: string
 }
 
 /**
@@ -31,18 +31,18 @@ export function TooltipHeader({ children, className }: TooltipHeaderProps) {
     <div
       className={cn(
         "border-b px-3.5 py-2.5 text-left font-medium text-chart-tooltip-foreground text-sm",
-        className
+        className,
       )}
     >
       {children}
     </div>
-  );
+  )
 }
 
-TooltipHeader.displayName = "TooltipHeader";
+TooltipHeader.displayName = "TooltipHeader"
 
 export function TooltipContent({ title, rows, children }: TooltipContentProps) {
-  const hasBody = rows.length > 0 || Boolean(children);
+  const hasBody = rows.length > 0 || Boolean(children)
   return (
     <div>
       {title && <TooltipHeader>{title}</TooltipHeader>}
@@ -60,14 +60,10 @@ export function TooltipContent({ title, rows, children }: TooltipContentProps) {
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: row.color }}
                     />
-                    <span className="truncate text-chart-tooltip-muted text-sm">
-                      {row.label}
-                    </span>
+                    <span className="truncate text-chart-tooltip-muted text-sm">{row.label}</span>
                   </div>
                   <span className="text-right font-medium text-chart-tooltip-foreground text-sm tabular-nums">
-                    {typeof row.value === "number"
-                      ? intFmt(row.value)
-                      : row.value}
+                    {typeof row.value === "number" ? intFmt(row.value) : row.value}
                   </span>
                 </div>
               ))}
@@ -88,9 +84,9 @@ export function TooltipContent({ title, rows, children }: TooltipContentProps) {
         </div>
       )}
     </div>
-  );
+  )
 }
 
-TooltipContent.displayName = "TooltipContent";
+TooltipContent.displayName = "TooltipContent"
 
-export default TooltipContent;
+export default TooltipContent

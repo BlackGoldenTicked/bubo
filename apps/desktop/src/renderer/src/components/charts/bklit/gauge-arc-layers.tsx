@@ -1,37 +1,31 @@
-"use client";
+"use client"
 
-import type { MotionValue } from "motion/react";
-import { useId, useRef } from "react";
-import { clamp01, useMotionValueApply } from "./gauge-dial";
+import type { MotionValue } from "motion/react"
+import { useId, useRef } from "react"
+import { clamp01, useMotionValueApply } from "./gauge-dial"
 
 /* -------------------------------------------------------------------------- */
 /*                                  Geometry                                  */
 /* -------------------------------------------------------------------------- */
 
-const MIN_SWEEP = 0.01;
-const MAX_SWEEP = 359.99;
+const MIN_SWEEP = 0.01
+const MAX_SWEEP = 359.99
 
 function polar(cx: number, cy: number, r: number, deg: number) {
-  const rad = (deg * Math.PI) / 180;
-  return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r] as const;
+  const rad = (deg * Math.PI) / 180
+  return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r] as const
 }
 
 /** Centerline arc from `a0` to `a1` (degrees, clockwise). Empty when degenerate. */
-export function arcStrokePath(
-  cx: number,
-  cy: number,
-  r: number,
-  a0: number,
-  a1: number
-): string {
-  const sweep = Math.min(MAX_SWEEP, a1 - a0);
+export function arcStrokePath(cx: number, cy: number, r: number, a0: number, a1: number): string {
+  const sweep = Math.min(MAX_SWEEP, a1 - a0)
   if (sweep < MIN_SWEEP || r <= 0) {
-    return "";
+    return ""
   }
-  const [x0, y0] = polar(cx, cy, r, a0);
-  const [x1, y1] = polar(cx, cy, r, a0 + sweep);
-  const large = sweep > 180 ? 1 : 0;
-  return `M ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1}`;
+  const [x0, y0] = polar(cx, cy, r, a0)
+  const [x1, y1] = polar(cx, cy, r, a0 + sweep)
+  const large = sweep > 180 ? 1 : 0
+  return `M ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1}`
 }
 
 /** Filled ring segment between radii `r0` (inner, may be 0) and `r1`. */
@@ -41,22 +35,22 @@ export function annularSectorPath(
   r0: number,
   r1: number,
   a0: number,
-  a1: number
+  a1: number,
 ): string {
-  const sweep = Math.min(MAX_SWEEP, a1 - a0);
+  const sweep = Math.min(MAX_SWEEP, a1 - a0)
   if (sweep < MIN_SWEEP) {
-    return "";
+    return ""
   }
-  const end = a0 + sweep;
-  const large = sweep > 180 ? 1 : 0;
-  const [ox0, oy0] = polar(cx, cy, r1, a0);
-  const [ox1, oy1] = polar(cx, cy, r1, end);
+  const end = a0 + sweep
+  const large = sweep > 180 ? 1 : 0
+  const [ox0, oy0] = polar(cx, cy, r1, a0)
+  const [ox1, oy1] = polar(cx, cy, r1, end)
   if (r0 <= 0.5) {
-    return `M ${cx} ${cy} L ${ox0} ${oy0} A ${r1} ${r1} 0 ${large} 1 ${ox1} ${oy1} Z`;
+    return `M ${cx} ${cy} L ${ox0} ${oy0} A ${r1} ${r1} 0 ${large} 1 ${ox1} ${oy1} Z`
   }
-  const [ix1, iy1] = polar(cx, cy, r0, end);
-  const [ix0, iy0] = polar(cx, cy, r0, a0);
-  return `M ${ox0} ${oy0} A ${r1} ${r1} 0 ${large} 1 ${ox1} ${oy1} L ${ix1} ${iy1} A ${r0} ${r0} 0 ${large} 0 ${ix0} ${iy0} Z`;
+  const [ix1, iy1] = polar(cx, cy, r0, end)
+  const [ix0, iy0] = polar(cx, cy, r0, a0)
+  return `M ${ox0} ${oy0} A ${r1} ${r1} 0 ${large} 1 ${ox1} ${oy1} L ${ix1} ${iy1} A ${r0} ${r0} 0 ${large} 0 ${ix0} ${iy0} Z`
 }
 
 /* -------------------------------------------------------------------------- */
@@ -65,35 +59,35 @@ export function annularSectorPath(
 
 export interface GaugeZone {
   /** Start of the zone, 0–100 */
-  from: number;
+  from: number
   /** End of the zone, 0–100 */
-  to: number;
-  color: string;
+  to: number
+  color: string
 }
 
 /**
  * `band` — thin arc ringing the track · `fill` — the fill takes the zone
  * colour where it overlaps · `both`.
  */
-export type GaugeZoneDisplay = "band" | "fill" | "both";
+export type GaugeZoneDisplay = "band" | "fill" | "both"
 
 export function zoneColorAt(
   zones: readonly GaugeZone[] | undefined,
-  t: number
+  t: number,
 ): string | undefined {
   if (!zones) {
-    return;
+    return
   }
-  const pct = t * 100;
+  const pct = t * 100
   for (let i = zones.length - 1; i >= 0; i--) {
-    const z = zones[i];
+    const z = zones[i]
     if (z && pct >= z.from && pct <= z.to) {
-      return z.color;
+      return z.color
     }
   }
 }
 
-export const ZONE_BAND_WIDTH = 0.014;
+export const ZONE_BAND_WIDTH = 0.014
 
 export function GaugeZoneBands({
   cx,
@@ -105,16 +99,16 @@ export function GaugeZoneBands({
   zones,
   opacity = 0.9,
 }: {
-  cx: number;
-  cy: number;
-  radius: number;
-  size: number;
-  startAngle: number;
-  endAngle: number;
-  zones: readonly GaugeZone[];
-  opacity?: number;
+  cx: number
+  cy: number
+  radius: number
+  size: number
+  startAngle: number
+  endAngle: number
+  zones: readonly GaugeZone[]
+  opacity?: number
 }) {
-  const sweep = endAngle - startAngle;
+  const sweep = endAngle - startAngle
   return (
     <g>
       {zones.map((z) => (
@@ -124,7 +118,7 @@ export function GaugeZoneBands({
             cy,
             radius,
             startAngle + clamp01(z.from / 100) * sweep,
-            startAngle + clamp01(z.to / 100) * sweep
+            startAngle + clamp01(z.to / 100) * sweep,
           )}
           fill="none"
           key={`${z.from}-${z.to}-${z.color}`}
@@ -134,7 +128,7 @@ export function GaugeZoneBands({
         />
       ))}
     </g>
-  );
+  )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -156,50 +150,43 @@ export function GaugeSolidArc({
   zones,
   glowFilterId,
 }: {
-  cx: number;
-  cy: number;
+  cx: number
+  cy: number
   /** Centerline radius */
-  radius: number;
-  thickness: number;
-  startAngle: number;
-  endAngle: number;
-  progress: MotionValue<number>;
-  trackColor: string;
-  trackOpacity: number;
-  fill: string;
-  fillOpacity: number;
+  radius: number
+  thickness: number
+  startAngle: number
+  endAngle: number
+  progress: MotionValue<number>
+  trackColor: string
+  trackOpacity: number
+  fill: string
+  fillOpacity: number
   /** Zones painted over the fill (`zoneDisplay` fill / both) */
-  zones?: readonly GaugeZone[];
-  glowFilterId?: string;
+  zones?: readonly GaugeZone[]
+  glowFilterId?: string
 }) {
-  const sweep = endAngle - startAngle;
-  const fillRef = useRef<SVGPathElement>(null);
-  const zoneRefs = useRef<(SVGPathElement | null)[]>([]);
+  const sweep = endAngle - startAngle
+  const fillRef = useRef<SVGPathElement>(null)
+  const zoneRefs = useRef<(SVGPathElement | null)[]>([])
 
-  const fillD = (p: number) =>
-    arcStrokePath(cx, cy, radius, startAngle, startAngle + p * sweep);
+  const fillD = (p: number) => arcStrokePath(cx, cy, radius, startAngle, startAngle + p * sweep)
   const zoneD = (z: GaugeZone, p: number) => {
-    const from = clamp01(z.from / 100);
-    const to = Math.min(clamp01(z.to / 100), p);
+    const from = clamp01(z.from / 100)
+    const to = Math.min(clamp01(z.to / 100), p)
     return to > from
-      ? arcStrokePath(
-          cx,
-          cy,
-          radius,
-          startAngle + from * sweep,
-          startAngle + to * sweep
-        )
-      : "";
-  };
+      ? arcStrokePath(cx, cy, radius, startAngle + from * sweep, startAngle + to * sweep)
+      : ""
+  }
 
   useMotionValueApply(progress, (p) => {
-    fillRef.current?.setAttribute("d", fillD(p));
+    fillRef.current?.setAttribute("d", fillD(p))
     zones?.forEach((z, i) => {
-      zoneRefs.current[i]?.setAttribute("d", zoneD(z, p));
-    });
-  });
+      zoneRefs.current[i]?.setAttribute("d", zoneD(z, p))
+    })
+  })
 
-  const p0 = progress.get();
+  const p0 = progress.get()
   return (
     <g>
       <path
@@ -226,7 +213,7 @@ export function GaugeSolidArc({
             fill="none"
             key={`${z.from}-${z.to}-${z.color}`}
             ref={(el) => {
-              zoneRefs.current[i] = el;
+              zoneRefs.current[i] = el
             }}
             stroke={z.color}
             strokeOpacity={fillOpacity}
@@ -235,7 +222,7 @@ export function GaugeSolidArc({
         ))}
       </g>
     </g>
-  );
+  )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -248,22 +235,22 @@ export interface GaugeSectorOptions {
    * the rim · `none` — flat `color` (use a `url(#pattern)` for patterns).
    * Default `conic`.
    */
-  gradient?: "conic" | "radial" | "none";
+  gradient?: "conic" | "radial" | "none"
   /** Default `var(--chart-1)` */
-  color?: string;
+  color?: string
   /** Peak opacity. Default 0.85 */
-  opacity?: number;
+  opacity?: number
   /** Inner radius as a fraction of the sector's outer radius. Default 0 */
-  innerRadius?: number;
+  innerRadius?: number
 }
 
 export function resolveSectorOptions(
-  sector: boolean | GaugeSectorOptions | undefined
+  sector: boolean | GaugeSectorOptions | undefined,
 ): GaugeSectorOptions | null {
   if (!sector) {
-    return null;
+    return null
   }
-  return sector === true ? {} : sector;
+  return sector === true ? {} : sector
 }
 
 /** SVG sector for `radial` and `none` gradients (patterns welcome). */
@@ -276,43 +263,31 @@ export function GaugeSector({
   progress,
   options,
 }: {
-  cx: number;
-  cy: number;
-  radius: number;
-  startAngle: number;
-  endAngle: number;
-  progress: MotionValue<number>;
-  options: GaugeSectorOptions;
+  cx: number
+  cy: number
+  radius: number
+  startAngle: number
+  endAngle: number
+  progress: MotionValue<number>
+  options: GaugeSectorOptions
 }) {
-  const {
-    gradient = "conic",
-    color = "var(--chart-1)",
-    opacity = 0.85,
-    innerRadius = 0,
-  } = options;
-  const gradientId = `gauge-sector-${useId().replace(/:/g, "")}`;
-  const ref = useRef<SVGPathElement>(null);
-  const r0 = radius * clamp01(innerRadius);
-  const sweep = endAngle - startAngle;
-  const d = (p: number) =>
-    annularSectorPath(cx, cy, r0, radius, startAngle, startAngle + p * sweep);
+  const { gradient = "conic", color = "var(--chart-1)", opacity = 0.85, innerRadius = 0 } = options
+  const gradientId = `gauge-sector-${useId().replace(/:/g, "")}`
+  const ref = useRef<SVGPathElement>(null)
+  const r0 = radius * clamp01(innerRadius)
+  const sweep = endAngle - startAngle
+  const d = (p: number) => annularSectorPath(cx, cy, r0, radius, startAngle, startAngle + p * sweep)
 
   useMotionValueApply(progress, (p) => {
-    ref.current?.setAttribute("d", d(p));
-  });
+    ref.current?.setAttribute("d", d(p))
+  })
 
-  const isRadial = gradient === "radial";
+  const isRadial = gradient === "radial"
   return (
     <g>
       {isRadial ? (
         <defs>
-          <radialGradient
-            cx={cx}
-            cy={cy}
-            gradientUnits="userSpaceOnUse"
-            id={gradientId}
-            r={radius}
-          >
+          <radialGradient cx={cx} cy={cy} gradientUnits="userSpaceOnUse" id={gradientId} r={radius}>
             <stop offset="0%" stopColor={color} stopOpacity={0} />
             <stop
               offset={`${Math.round((r0 / radius) * 100)}%`}
@@ -330,7 +305,7 @@ export function GaugeSector({
         ref={ref}
       />
     </g>
-  );
+  )
 }
 
 /**
@@ -346,45 +321,38 @@ export function GaugeConicSector({
   progress,
   options,
 }: {
-  cx: number;
-  cy: number;
-  radius: number;
-  startAngle: number;
-  endAngle: number;
-  progress: MotionValue<number>;
-  options: GaugeSectorOptions;
+  cx: number
+  cy: number
+  radius: number
+  startAngle: number
+  endAngle: number
+  progress: MotionValue<number>
+  options: GaugeSectorOptions
 }) {
-  const { color = "var(--chart-1)", opacity = 0.85, innerRadius = 0 } = options;
-  const ref = useRef<HTMLDivElement>(null);
-  const r0 = radius * clamp01(innerRadius);
-  const sweep = endAngle - startAngle;
+  const { color = "var(--chart-1)", opacity = 0.85, innerRadius = 0 } = options
+  const ref = useRef<HTMLDivElement>(null)
+  const r0 = radius * clamp01(innerRadius)
+  const sweep = endAngle - startAngle
 
   // CSS conic 0deg points up; SVG 0deg points right.
   const style = (p: number) => {
-    const deg = p * sweep;
-    const path = annularSectorPath(
-      cx,
-      cy,
-      r0,
-      radius,
-      startAngle,
-      startAngle + deg
-    );
+    const deg = p * sweep
+    const path = annularSectorPath(cx, cy, r0, radius, startAngle, startAngle + deg)
     return {
       background: `conic-gradient(from ${startAngle + 90}deg at ${cx}px ${cy}px, transparent 0deg, ${color} ${Math.max(deg, 0.01)}deg, transparent ${Math.max(deg, 0.01)}deg)`,
       clipPath: path ? `path("${path}")` : "inset(50%)",
-    };
-  };
+    }
+  }
 
   useMotionValueApply(progress, (p) => {
-    const el = ref.current;
+    const el = ref.current
     if (!el) {
-      return;
+      return
     }
-    const next = style(p);
-    el.style.background = next.background;
-    el.style.clipPath = next.clipPath;
-  });
+    const next = style(p)
+    el.style.background = next.background
+    el.style.clipPath = next.clipPath
+  })
 
   return (
     <div
@@ -393,7 +361,7 @@ export function GaugeConicSector({
       ref={ref}
       style={{ ...style(progress.get()), opacity }}
     />
-  );
+  )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -402,31 +370,28 @@ export function GaugeConicSector({
 
 export interface GaugeProgressRingOptions {
   /** Default `var(--chart-1)` */
-  color?: string;
+  color?: string
   /** Remainder colour. Default `var(--muted-foreground)` */
-  trackColor?: string;
+  trackColor?: string
   /** Remainder opacity. Default 0.35 */
-  trackOpacity?: number;
+  trackOpacity?: number
   /** Stroke width as a fraction of size. Default 0.01 */
-  width?: number;
+  width?: number
   /** Gap from the track as a fraction of size. Default 0.022 */
-  gap?: number;
+  gap?: number
 }
 
 export function resolveProgressRingOptions(
-  ring: boolean | GaugeProgressRingOptions | undefined
+  ring: boolean | GaugeProgressRingOptions | undefined,
 ): GaugeProgressRingOptions | null {
   if (!ring) {
-    return null;
+    return null
   }
-  return ring === true ? {} : ring;
+  return ring === true ? {} : ring
 }
 
-export function progressRingExtent(
-  options: GaugeProgressRingOptions,
-  size: number
-) {
-  return size * ((options.gap ?? 0.022) + (options.width ?? 0.01));
+export function progressRingExtent(options: GaugeProgressRingOptions, size: number) {
+  return size * ((options.gap ?? 0.022) + (options.width ?? 0.01))
 }
 
 export function GaugeProgressRing({
@@ -440,41 +405,35 @@ export function GaugeProgressRing({
   options,
   glowFilterId,
 }: {
-  cx: number;
-  cy: number;
+  cx: number
+  cy: number
   /** Centerline radius */
-  radius: number;
-  size: number;
-  startAngle: number;
-  endAngle: number;
-  progress: MotionValue<number>;
-  options: GaugeProgressRingOptions;
-  glowFilterId?: string;
+  radius: number
+  size: number
+  startAngle: number
+  endAngle: number
+  progress: MotionValue<number>
+  options: GaugeProgressRingOptions
+  glowFilterId?: string
 }) {
   const {
     color = "var(--chart-1)",
     trackColor = "var(--muted-foreground)",
     trackOpacity = 0.35,
     width = 0.01,
-  } = options;
-  const activeRef = useRef<SVGPathElement>(null);
-  const restRef = useRef<SVGPathElement>(null);
-  const sweep = endAngle - startAngle;
-  const at = (p: number) => startAngle + p * sweep;
+  } = options
+  const activeRef = useRef<SVGPathElement>(null)
+  const restRef = useRef<SVGPathElement>(null)
+  const sweep = endAngle - startAngle
+  const at = (p: number) => startAngle + p * sweep
 
   useMotionValueApply(progress, (p) => {
-    activeRef.current?.setAttribute(
-      "d",
-      arcStrokePath(cx, cy, radius, startAngle, at(p))
-    );
-    restRef.current?.setAttribute(
-      "d",
-      arcStrokePath(cx, cy, radius, at(p), endAngle)
-    );
-  });
+    activeRef.current?.setAttribute("d", arcStrokePath(cx, cy, radius, startAngle, at(p)))
+    restRef.current?.setAttribute("d", arcStrokePath(cx, cy, radius, at(p), endAngle))
+  })
 
-  const p0 = progress.get();
-  const strokeWidth = Math.max(1, size * width);
+  const p0 = progress.get()
+  const strokeWidth = Math.max(1, size * width)
   return (
     <g>
       <path
@@ -494,7 +453,7 @@ export function GaugeProgressRing({
         strokeWidth={strokeWidth}
       />
     </g>
-  );
+  )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -503,28 +462,28 @@ export function GaugeProgressRing({
 
 export interface GaugeDotsOptions {
   /** Concentric rings of dots. Default 5 */
-  rings?: number;
+  rings?: number
   /** Distance between dots (and rings) as a fraction of size. Default 0.03 */
-  spacing?: number;
+  spacing?: number
   /** Dot radius in px. Default 1.6 */
-  radius?: number;
+  radius?: number
   /** Default `var(--chart-1)` */
-  color?: string;
+  color?: string
   /** Opacity of dots past the value. Default 0.12 */
-  dimOpacity?: number;
+  dimOpacity?: number
   /** Opacity of dots up to the value. Default 0.9 */
-  litOpacity?: number;
+  litOpacity?: number
   /** Fade rings toward the center. Default true */
-  fadeInward?: boolean;
+  fadeInward?: boolean
 }
 
 export function resolveDotsOptions(
-  dots: boolean | GaugeDotsOptions | undefined
+  dots: boolean | GaugeDotsOptions | undefined,
 ): GaugeDotsOptions | null {
   if (!dots) {
-    return null;
+    return null
   }
-  return dots === true ? {} : dots;
+  return dots === true ? {} : dots
 }
 
 export function GaugeDots({
@@ -537,15 +496,15 @@ export function GaugeDots({
   progress,
   options,
 }: {
-  cx: number;
-  cy: number;
+  cx: number
+  cy: number
   /** Radius of the outermost ring */
-  outerRadius: number;
-  size: number;
-  startAngle: number;
-  endAngle: number;
-  progress: MotionValue<number>;
-  options: GaugeDotsOptions;
+  outerRadius: number
+  size: number
+  startAngle: number
+  endAngle: number
+  progress: MotionValue<number>
+  options: GaugeDotsOptions
 }) {
   const {
     rings = 5,
@@ -555,43 +514,40 @@ export function GaugeDots({
     dimOpacity = 0.12,
     litOpacity = 0.9,
     fadeInward = true,
-  } = options;
-  const step = Math.max(4, size * spacing);
-  const sweep = endAngle - startAngle;
-  const sweepRad = (sweep * Math.PI) / 180;
-  const ringCount = Math.max(1, Math.round(rings));
+  } = options
+  const step = Math.max(4, size * spacing)
+  const sweep = endAngle - startAngle
+  const sweepRad = (sweep * Math.PI) / 180
+  const ringCount = Math.max(1, Math.round(rings))
 
-  const dots: { x: number; y: number; t: number; weight: number }[] = [];
+  const dots: { x: number; y: number; t: number; weight: number }[] = []
   for (let k = 0; k < ringCount; k++) {
-    const r = outerRadius - k * step;
+    const r = outerRadius - k * step
     if (r <= step) {
-      break;
+      break
     }
-    const count = Math.max(2, Math.round((sweepRad * r) / step));
-    const weight = fadeInward ? 1 - (k / ringCount) * 0.6 : 1;
+    const count = Math.max(2, Math.round((sweepRad * r) / step))
+    const weight = fadeInward ? 1 - (k / ringCount) * 0.6 : 1
     for (let i = 0; i <= count; i++) {
-      const t = i / count;
-      const [x, y] = polar(cx, cy, r, startAngle + t * sweep);
-      dots.push({ x, y, t, weight });
+      const t = i / count
+      const [x, y] = polar(cx, cy, r, startAngle + t * sweep)
+      dots.push({ x, y, t, weight })
     }
   }
 
-  const refs = useRef<(SVGCircleElement | null)[]>([]);
+  const refs = useRef<(SVGCircleElement | null)[]>([])
   const opacityAt = (p: number, t: number, weight: number) => {
-    const lit = clamp01((p - t) * 60 + 1);
-    return (dimOpacity + (litOpacity - dimOpacity) * lit) * weight;
-  };
+    const lit = clamp01((p - t) * 60 + 1)
+    return (dimOpacity + (litOpacity - dimOpacity) * lit) * weight
+  }
 
   useMotionValueApply(progress, (p) => {
     dots.forEach((dot, i) => {
-      refs.current[i]?.setAttribute(
-        "fill-opacity",
-        String(opacityAt(p, dot.t, dot.weight))
-      );
-    });
-  });
+      refs.current[i]?.setAttribute("fill-opacity", String(opacityAt(p, dot.t, dot.weight)))
+    })
+  })
 
-  const p0 = progress.get();
+  const p0 = progress.get()
   return (
     <g>
       {dots.map((dot, i) => (
@@ -603,12 +559,12 @@ export function GaugeDots({
           key={i}
           r={radius}
           ref={(el) => {
-            refs.current[i] = el;
+            refs.current[i] = el
           }}
         />
       ))}
     </g>
-  );
+  )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -617,23 +573,23 @@ export function GaugeDots({
 
 export interface GaugeCenterDiscOptions {
   /** Radius as a fraction of size. Default 0.19 */
-  radius?: number;
+  radius?: number
   /** Default `var(--background)` */
-  fill?: string;
+  fill?: string
   /** Default `var(--foreground)` */
-  stroke?: string;
-  strokeOpacity?: number;
+  stroke?: string
+  strokeOpacity?: number
   /** Ring width in px. Default 3 */
-  strokeWidth?: number;
+  strokeWidth?: number
 }
 
 export function resolveCenterDiscOptions(
-  disc: boolean | GaugeCenterDiscOptions | undefined
+  disc: boolean | GaugeCenterDiscOptions | undefined,
 ): GaugeCenterDiscOptions | null {
   if (!disc) {
-    return null;
+    return null
   }
-  return disc === true ? {} : disc;
+  return disc === true ? {} : disc
 }
 
 export function GaugeCenterDisc({
@@ -642,10 +598,10 @@ export function GaugeCenterDisc({
   size,
   options,
 }: {
-  cx: number;
-  cy: number;
-  size: number;
-  options: GaugeCenterDiscOptions;
+  cx: number
+  cy: number
+  size: number
+  options: GaugeCenterDiscOptions
 }) {
   const {
     radius = 0.19,
@@ -653,7 +609,7 @@ export function GaugeCenterDisc({
     stroke = "var(--foreground)",
     strokeOpacity = 0.75,
     strokeWidth = 3,
-  } = options;
+  } = options
   return (
     <circle
       cx={cx}
@@ -664,33 +620,27 @@ export function GaugeCenterDisc({
       strokeOpacity={strokeOpacity}
       strokeWidth={strokeWidth}
     />
-  );
+  )
 }
 
 export interface GaugeGlowOptions {
   /** Blur radius in px. Default 6 */
-  blur?: number;
+  blur?: number
   /** Glow strength 0–1. Default 0.8 */
-  intensity?: number;
+  intensity?: number
 }
 
 export function resolveGlowOptions(
-  glow: boolean | GaugeGlowOptions | undefined
+  glow: boolean | GaugeGlowOptions | undefined,
 ): GaugeGlowOptions | null {
   if (!glow) {
-    return null;
+    return null
   }
-  return glow === true ? {} : glow;
+  return glow === true ? {} : glow
 }
 
-export function GaugeGlowFilter({
-  id,
-  options,
-}: {
-  id: string;
-  options: GaugeGlowOptions;
-}) {
-  const { blur = 6, intensity = 0.8 } = options;
+export function GaugeGlowFilter({ id, options }: { id: string; options: GaugeGlowOptions }) {
+  const { blur = 6, intensity = 0.8 } = options
   return (
     <filter height="200%" id={id} width="200%" x="-50%" y="-50%">
       <feGaussianBlur in="SourceGraphic" result="blur" stdDeviation={blur} />
@@ -702,5 +652,5 @@ export function GaugeGlowFilter({
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
-  );
+  )
 }
