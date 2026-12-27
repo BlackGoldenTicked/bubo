@@ -25,10 +25,10 @@ import { trpc } from "@/lib/trpc"
 import { usePagePerf } from "@/lib/debug/perf"
 import { continueVoiceQueue } from "@/lib/voice/voiceQueueControl"
 import { useVoiceIntent } from "@/lib/voice/useVoiceIntent"
-import { localDateKey, monthCells } from "@/lib/dates"
-import { SUBSCRIPTION_CATEGORY_COLORS } from "@/lib/domainDisplay"
+import { localDateKey } from "@/lib/dates"
 import { useMoney } from "@/lib/useMoney"
 import { SubscriptionDetailPanel } from "./SubscriptionDetailPanel"
+import { SubscriptionCalendar } from "./SubscriptionCalendar"
 import { CategoryDonut } from "../components/charts/CategoryDonut"
 import { HorizontalRankBars } from "../components/charts/HorizontalRankBars"
 import { FormField } from "../components/ui/FormField"
@@ -278,7 +278,6 @@ export function SubscriptionsPage() {
   const now = new Date()
   const year = now.getFullYear()
   const mon = now.getMonth() + 1
-  const today = now.getDate()
   const monthStart = `${year}-${String(mon).padStart(2, "0")}-01`
   const monthEnd = `${year}-${String(mon).padStart(2, "0")}-${String(new Date(year, mon, 0).getDate()).padStart(2, "0")}`
   const localToday = localDateKey(now)
@@ -353,7 +352,6 @@ export function SubscriptionsPage() {
     const y = toDisplay(sub.amt, sub.cur) ?? 0
     return sum + (sub.cycle === "年" ? y : y * 12)
   }, 0)
-  const cells = monthCells(year, mon)
   /** Only rows on screen count as selected; stale ids from a previous list never delete. */
   const selectedSubIds = subs.filter((sub) => bulk.isSelected(sub.id)).map((sub) => sub.id)
 
@@ -757,89 +755,12 @@ export function SubscriptionsPage() {
                   </div>
                 </div>
               )}
-              <div style={{ display: "flex", alignItems: "baseline", marginBottom: 12 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
-                  {year} 年 {mon} 月
-                </span>
-                <span
-                  style={{
-                    fontSize: 10.5,
-                    color: "var(--ink-4)",
-                    marginLeft: 10,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  有底色的日期 = 当天有订阅扣费
-                </span>
-              </div>
-              <div className="sub-cal">
-                {["一", "二", "三", "四", "五", "六", "日"].map((w) => (
-                  <div className="wd" key={w}>
-                    {w}
-                  </div>
-                ))}
-                {cells.map((d, i) => {
-                  if (!d) return <div className="cell empty" key={i} />
-                  const chgs = byDay[d]
-                  const cls = "cell" + (d === today ? " today" : "") + (chgs ? " has" : "")
-                  return (
-                    <div className={cls} key={i}>
-                      <span
-                        className="dn"
-                        style={{
-                          fontFamily: "var(--mono)",
-                          fontSize: 11,
-                          fontWeight: 500,
-                          color: "var(--ink-3)",
-                        }}
-                      >
-                        {d}
-                        {d === today && (
-                          <span style={{ marginLeft: 4, fontSize: 8, fontWeight: 700 }}>今天</span>
-                        )}
-                      </span>
-                      {chgs?.map((s, j) => (
-                        <div
-                          key={j}
-                          style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}
-                        >
-                          <span
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: 2,
-                              flexShrink: 0,
-                              background: SUBSCRIPTION_CATEGORY_COLORS[s.cat],
-                            }}
-                          />
-                          <span
-                            style={{
-                              fontFamily: "var(--mono)",
-                              fontSize: 10.5,
-                              fontWeight: 600,
-                              color: "var(--ink)",
-                              letterSpacing: "-0.02em",
-                            }}
-                          >
-                            <MoneyAmount amount={s.amt} currency={s.cur} base={base} decimals={0} />
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 9,
-                              color: "var(--ink-4)",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {s.name.split(" ")[0]}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                })}
-              </div>
+              <SubscriptionCalendar
+                plans={subscriptionsQuery.data ?? []}
+                baseCurrency={base}
+                toDisplay={toDisplay}
+                onSelectSubscription={setSelectedId}
+              />
             </div>
           )}
         </ScrollArea>
