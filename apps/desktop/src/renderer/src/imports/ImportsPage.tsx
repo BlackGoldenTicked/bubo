@@ -738,9 +738,11 @@ export function ImportsPage() {
   }
 
   function applyCategoryBreakdownFilter(segment: FlowBreakdownSegment) {
-    setValue("categoryFilter", segment.categoryFilterValue)
+    const nextFilter =
+      categoryFilter === segment.categoryFilterValue ? "all" : segment.categoryFilterValue
+    setValue("categoryFilter", nextFilter)
     setSelectedTx(null)
-    updateUrlFilters({ categoryFilter: segment.categoryFilterValue })
+    updateUrlFilters({ categoryFilter: nextFilter })
   }
 
   const scrollRef = useRef<HTMLDivElement>(null)

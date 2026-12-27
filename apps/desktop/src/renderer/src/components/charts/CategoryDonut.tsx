@@ -94,9 +94,10 @@ export function CategoryDonut({
     : patterned
       ? Math.min(60, Math.round(outerRadius * 0.78))
       : Math.round((size / 2 - 12) * innerRadiusRatio)
+  const safeHoveredIndex = hoveredIndex != null && hoveredIndex < items.length ? hoveredIndex : null
   const activeItem =
-    hoveredIndex != null
-      ? items[hoveredIndex]
+    safeHoveredIndex != null
+      ? items[safeHoveredIndex]
       : selectedId
         ? items.find((item) => item.id === selectedId)
         : null
@@ -106,8 +107,11 @@ export function CategoryDonut({
       className={`bklit-chart-surface relative inline-flex items-center justify-center ${onSelect ? "cursor-pointer" : ""}`}
       style={{ width: size, height: size }}
       onClick={() => {
-        if (!onSelect || hoveredIndex == null) return
-        const target = items[hoveredIndex]
+        if (!onSelect) return
+        const target =
+          (safeHoveredIndex != null ? items[safeHoveredIndex] : undefined) ??
+          (selectedId ? items.find((item) => item.id === selectedId) : undefined) ??
+          (items.length === 1 ? items[0] : undefined)
         if (target) onSelect(target)
       }}
     >
@@ -119,7 +123,7 @@ export function CategoryDonut({
         padAngle={items.length > 1 && !ticks ? (patterned ? 0.03 : 0.025) : 0}
         cornerRadius={!patterned && theme.style === "minimal" ? 2 : 4}
         hoverOffset={6}
-        hoveredIndex={hoveredIndex}
+        hoveredIndex={safeHoveredIndex}
         onHoverChange={setHoveredIndex}
       >
         {patterned &&

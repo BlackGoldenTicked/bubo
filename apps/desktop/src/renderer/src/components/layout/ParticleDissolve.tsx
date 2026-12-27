@@ -14,6 +14,10 @@
 import { useEffect, useRef } from "react"
 import { useAtomValue } from "jotai"
 import { saveAnimationAtom, type SaveAnimation } from "../../lib/state/uiAtoms"
+import { prewarmPromptMatterSand, startPromptMatterSandWebGL } from "./promptMatterSand"
+
+// Pre-warm the WebGL2 sand shader during idle time so the very first save has zero compile stall.
+prewarmPromptMatterSand()
 
 /** Marks this layer so the host-hiding rule in primitives.css can spare it. */
 const LAYER_ATTR = "data-dissolve-layer"
@@ -1295,15 +1299,7 @@ export function ParticleDissolve({
       return
     }
 
-    const canvas = document.createElement("canvas")
-    canvas.setAttribute("aria-hidden", "true")
-    canvas.className = "bubo-dissolve__canvas"
-    canvas.setAttribute(LAYER_ATTR, "")
-    const ctx = canvas.getContext("2d")
-    if (!ctx) {
-      onDoneRef.current()
-      return
-    }
+    let fallbackCanvas: HTMLCanvasElement | null = null
 
     panel.classList.remove("bubo-dissolve")
 
@@ -1329,10 +1325,53 @@ export function ParticleDissolve({
     const baseTuning = mode === "pixel-sand" ? DEFAULT_PIXEL_SAND_TUNING : DEFAULT_DISSOLVE_TUNING
     const config: DissolveTuning = { ...baseTuning, ...tuningRef.current }
 
-    const cancelRun =
-      mode === "pixel-sand"
-        ? runPixelSandAnimation(panel, canvas, ctx, scrim, palette, config, finish)
-        : runOwlAnimation(panel, canvas, ctx, scrim, palette, config, finish)
+    let cancelRun: (() => void) | null = null
+    if (mode === "pixel-sand") {
+      // Capture at 1x CSS resolution for fast readback; WebGL2 still renders at full retina DPR.
+      const surface = captureSurface(panel, 1)
+      if (surface) {
+        const sCtx = surface.canvas.getContext("2d")
+        if (sCtx) {
+          const imageData = sCtx.getImageData(0, 0, surface.canvas.width, surface.canvas.height)
+          cancelRun = startPromptMatterSandWebGL({
+            imageData,
+            rect: surface.bounds,
+            palette: [palette.c1, palette.c2, palette.c3],
+            isDark: palette.isDark,
+            scrim,
+            layerAttr: LAYER_ATTR,
+            onDone: finish,
+          })
+        }
+      }
+      if (!cancelRun) {
+        fallbackCanvas = document.createElement("canvas")
+        fallbackCanvas.setAttribute("aria-hidden", "true")
+        fallbackCanvas.className = "bubo-dissolve__canvas"
+        fallbackCanvas.setAttribute(LAYER_ATTR, "")
+        const ctx = fallbackCanvas.getContext("2d")
+        if (ctx) {
+          cancelRun = runPixelSandAnimation(
+            panel,
+            fallbackCanvas,
+            ctx,
+            scrim,
+            palette,
+            config,
+            finish,
+          )
+        }
+      }
+    } else {
+      fallbackCanvas = document.createElement("canvas")
+      fallbackCanvas.setAttribute("aria-hidden", "true")
+      fallbackCanvas.className = "bubo-dissolve__canvas"
+      fallbackCanvas.setAttribute(LAYER_ATTR, "")
+      const ctx = fallbackCanvas.getContext("2d")
+      if (ctx) {
+        cancelRun = runOwlAnimation(panel, fallbackCanvas, ctx, scrim, palette, config, finish)
+      }
+    }
 
     if (!cancelRun) {
       if (scrim) {
@@ -1358,7 +1397,7 @@ export function ParticleDissolve({
           }, 320),
         )
       }
-      canvas.remove()
+      fallbackCanvas?.remove()
     }
   }, [])
 

@@ -62,13 +62,13 @@ const FONT_VALUES: Record<string, FontFamily> = {
 
 const SAVE_ANIMATION_LABELS: Record<SaveAnimation, string> = {
   owl: "ASCII 雪鸮",
-  "pixel-sand": "像素流沙",
+  "pixel-sand": "粒子流沙",
   none: "关闭",
 }
 
 const SAVE_ANIMATION_VALUES: Record<string, SaveAnimation> = {
   "ASCII 雪鸮": "owl",
-  像素流沙: "pixel-sand",
+  粒子流沙: "pixel-sand",
   关闭: "none",
 }
 
@@ -143,7 +143,7 @@ export function AppearanceSection() {
       </Row>
       <Row label="保存动效" sub="保存表单或批量流水时的关闭动画，配色同步图表主题">
         <SegTabs
-          opts={["ASCII 雪鸮", "像素流沙", "关闭"]}
+          opts={["ASCII 雪鸮", "粒子流沙", "关闭"]}
           val={SAVE_ANIMATION_LABELS[saveAnimation]}
           onChange={(value) => setSaveAnimation(SAVE_ANIMATION_VALUES[value] ?? "owl")}
         />
