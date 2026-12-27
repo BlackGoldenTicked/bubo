@@ -66,6 +66,10 @@ declare global {
       appIcons: () => Promise<AppIconGallery>
       /** Swap the running app icon; null restores the icon declared by the bundle. */
       setAppIcon: (id: string | null) => Promise<void>
+      /** Native folder picker for the mobile iCloud/synced inbox directory. */
+      pickInboxFolder: () => Promise<string | null>
+      /** Reveal a local file or directory in Finder / File Explorer. */
+      revealPath: (path: string) => Promise<void>
     }
   }
 }

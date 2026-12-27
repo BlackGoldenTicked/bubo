@@ -56,6 +56,9 @@ export const saveGlowNonceAtom = atom<number>(0)
 /** Global voice capture overlay; transient, so it is a plain in-memory atom. */
 export const voiceCaptureOpenAtom = atom<boolean>(false)
 
+/** Queued mobile-inbox payload handed off to VoiceCaptureSheet for AI parsing and archiving. */
+export const pendingInboxCaptureAtom = atom<{ ids: string[]; text: string } | null>(null)
+
 /** Theme preference applied by `useThemeEffect`; also read by the boot script in index.html. */
 export const themePreferenceAtom = atomWithStorage<ThemePreference>("bubo.theme", "system")
 

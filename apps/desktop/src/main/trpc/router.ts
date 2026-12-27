@@ -29,6 +29,7 @@ import type {
 } from "@bubo/shared/contracts"
 import type { Result } from "@bubo/shared"
 import type { AttachCardScanInput } from "./card-service"
+import type { InboxIdsInput, InboxStatusSnapshot, SaveInboxSettingsInput } from "./inbox-service"
 import { publicProcedure, router, type TrpcContext } from "./trpc"
 
 type ApiMethod<Key extends keyof BuboApi> = BuboApi[Key] extends (...args: never[]) => unknown
@@ -667,6 +668,23 @@ export const appRouter = router({
           unwrap(ctx.voice.removeLlmModel(input ?? { model: "" })),
         ),
     }),
+  }),
+  inbox: router({
+    status: publicProcedure.query(({ ctx }): InboxStatusSnapshot => ctx.inbox.getStatus()),
+    saveSettings: publicProcedure
+      .input((v) => v as SaveInboxSettingsInput)
+      .mutation(
+        ({ ctx, input }): InboxStatusSnapshot => unwrap(ctx.inbox.saveSettings(input ?? {})),
+      ),
+    markProcessed: publicProcedure
+      .input((v) => v as InboxIdsInput)
+      .mutation(
+        ({ ctx, input }): InboxStatusSnapshot =>
+          unwrap(ctx.inbox.markProcessed(input ?? { ids: [] })),
+      ),
+    createSample: publicProcedure.mutation(
+      ({ ctx }): InboxStatusSnapshot => unwrap(ctx.inbox.createSample()),
+    ),
   }),
 })
 

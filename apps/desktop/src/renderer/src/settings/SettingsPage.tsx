@@ -14,6 +14,7 @@ import { CurrencySelect } from "../components/ui/CurrencySelect"
 import { LedgerSection } from "./LedgerSection"
 import { AiVoiceSection } from "./AiVoiceSection"
 import { ShortcutSection } from "./ShortcutSection"
+import { InboxSection } from "./InboxSection"
 import { AppearanceSection } from "./AppearanceSection"
 import { ChartAppearanceSection } from "./ChartAppearanceSection"
 import { LinkRow, Row, SettingsGroup, Toggle } from "./components"
@@ -177,6 +178,9 @@ export function SettingsPage() {
           <ShortcutSection />
 
           <AiVoiceSection />
+
+          {/* 手机收件箱 */}
+          <InboxSection />
 
           {/* 关于 */}
           <SettingsGroup title="关于" icon="info">

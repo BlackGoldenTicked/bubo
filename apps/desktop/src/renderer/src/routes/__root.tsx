@@ -12,6 +12,7 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router"
 import { TitleBar } from "../components/layout/TitleBar"
 import { DemoLedgerBanner } from "../components/layout/DemoLedgerBanner"
 import { AppUpdateTracker } from "../components/layout/AppUpdateTracker"
+import { InboxTracker } from "../components/layout/InboxTracker"
 import { GlobalConfirmModal } from "../components/ui/ConfirmModal"
 import { VoiceCaptureSheet } from "../voice/VoiceCaptureSheet"
 import { SaveGlow } from "../components/layout/SaveGlow"
@@ -89,6 +90,7 @@ function RootLayout() {
       </div>
       <Toaster />
       <AppUpdateTracker />
+      <InboxTracker />
       <GlobalConfirmModal />
       <VoiceCaptureSheet />
       <SaveGlow />

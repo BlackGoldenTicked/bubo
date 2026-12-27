@@ -12,13 +12,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button, Modal } from "@heroui/react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useAtom } from "jotai"
 import { AppIcon } from "@bubo/ui"
 import type { VoiceIntent, VoiceIntentParseResult } from "@bubo/shared/contracts"
 import { trpc } from "@/lib/trpc"
-import { voiceCaptureOpenAtom } from "@/lib/state/uiAtoms"
+import { pendingInboxCaptureAtom, voiceCaptureOpenAtom } from "@/lib/state/uiAtoms"
 import { MAX_RECORDING_MS, VoiceRecorder, type VoiceRecording } from "@/lib/voice/audioRecorder"
 import {
   confirmQueuedIntent,
@@ -91,9 +91,12 @@ const TRACE_FILE_HINT =
 
 export function VoiceCaptureSheet() {
   const [open, setOpen] = useAtom(voiceCaptureOpenAtom)
+  const [pendingInbox, setPendingInbox] = useAtom(pendingInboxCaptureAtom)
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const queue = useVoiceIntentQueue()
   const recorderRef = useRef<VoiceRecorder | null>(null)
+  const activeInboxIdsRef = useRef<string[]>([])
   const logIdRef = useRef(0)
   const logRef = useRef<HTMLDivElement | null>(null)
   const [phase, setPhase] = useState<Phase>("idle")
@@ -115,6 +118,20 @@ export function VoiceCaptureSheet() {
 
   const transcribe = useMutation(trpc.voice.transcribe.mutationOptions())
   const parseIntent = useMutation(trpc.voice.parseIntent.mutationOptions())
+  const markInboxProcessed = useMutation(
+    trpc.inbox.markProcessed.mutationOptions({
+      onSuccess: () => {
+        void queryClient.invalidateQueries(trpc.inbox.status.queryFilter())
+      },
+    }),
+  )
+
+  const archiveActiveInbox = useCallback(() => {
+    const ids = activeInboxIdsRef.current
+    if (ids.length === 0) return
+    activeInboxIdsRef.current = []
+    markInboxProcessed.mutate({ ids })
+  }, [markInboxProcessed])
 
   /**
    * Mirror the parse diagnostics into the log area: which category vocabulary went out,
@@ -164,6 +181,7 @@ export function VoiceCaptureSheet() {
         const only = usable[0]!
         append(summarize(only), "ok")
         confirmQueuedIntent(only)
+        archiveActiveInbox()
         void navigate({ to: DOMAIN_ROUTE[only.domain] })
         setOpen(false)
         return
@@ -172,7 +190,7 @@ export function VoiceCaptureSheet() {
       append("逐条确认：可点“确认并填入”，也可跳过", "info")
       setPhase("review")
     },
-    [append, navigate, setOpen],
+    [append, archiveActiveInbox, navigate, setOpen],
   )
 
   const recognize = useCallback(
@@ -224,24 +242,31 @@ export function VoiceCaptureSheet() {
     [append, appendTrace, handleIntents, parseIntent, transcribe],
   )
 
-  /** Text path: no microphone, no ASR — the pasted block goes straight to the model. */
+  /** Text path: no microphone, no ASR — the pasted or mobile-inbox block goes straight to the model. */
+  const parseTextValue = useCallback(
+    async (raw: string, sourceLabel = "提交文本") => {
+      const value = raw.trim()
+      if (value.length === 0) return
+      setPhase("working")
+      const lines = value.split(/\r?\n/).filter((line) => line.trim().length > 0).length
+      append(`${sourceLabel}：${value.length} 字 / ${lines} 行，已跳过语音识别`)
+      append("大模型逐笔抽取中…（推理池优先）")
+      try {
+        const result = await parseIntent.mutateAsync({ transcript: value })
+        append(`解析完成：${result.models.llm}（${seconds(result.timings.llmMs)}）`, "ok")
+        appendTrace(result)
+        handleIntents(result.intents)
+      } catch (error) {
+        append(`解析失败：${error instanceof Error ? error.message : String(error)}`, "error")
+        setPhase("error")
+      }
+    },
+    [append, appendTrace, handleIntents, parseIntent],
+  )
+
   const parseText = useCallback(async () => {
-    const value = text.trim()
-    if (value.length === 0) return
-    setPhase("working")
-    const lines = value.split(/\r?\n/).filter((line) => line.trim().length > 0).length
-    append(`提交文本：${value.length} 字 / ${lines} 行，已跳过语音识别`)
-    append("大模型逐笔抽取中…（推理池优先）")
-    try {
-      const result = await parseIntent.mutateAsync({ transcript: value })
-      append(`解析完成：${result.models.llm}（${seconds(result.timings.llmMs)}）`, "ok")
-      appendTrace(result)
-      handleIntents(result.intents)
-    } catch (error) {
-      append(`解析失败：${error instanceof Error ? error.message : String(error)}`, "error")
-      setPhase("error")
-    }
-  }, [append, appendTrace, handleIntents, parseIntent, text])
+    await parseTextValue(text)
+  }, [parseTextValue, text])
 
   const stopRecording = useCallback(() => {
     const recorder = recorderRef.current
@@ -301,10 +326,21 @@ export function VoiceCaptureSheet() {
     if (open) setCelebrating(false)
   }, [open])
 
+  // Auto-parse when opened from a mobile-inbox handoff (toast or Settings).
+  useEffect(() => {
+    if (!open || !pendingInbox) return
+    const payload = pendingInbox
+    setPendingInbox(null)
+    activeInboxIdsRef.current = payload.ids
+    setText(payload.text)
+    void parseTextValue(payload.text, `手机收件箱（${payload.ids.length} 个文件）`)
+  }, [open, parseTextValue, pendingInbox, setPendingInbox])
+
   // Reset on close (this also cancels a live recording and clears the paste box).
   useEffect(() => {
     if (open) return
     recorderRef.current?.cancel()
+    activeInboxIdsRef.current = []
     setPhase("idle")
     setElapsedMs(0)
     setLog([])
@@ -336,10 +372,11 @@ export function VoiceCaptureSheet() {
       if (intent.domain === "unknown") return
       append(`填入表单：${summarize(intent)}`, "ok")
       confirmQueuedIntent(intent)
+      if (queue.length <= 1) archiveActiveInbox()
       void navigate({ to: DOMAIN_ROUTE[intent.domain] })
       setOpen(false)
     },
-    [append, navigate, setOpen],
+    [append, archiveActiveInbox, navigate, queue.length, setOpen],
   )
 
   /** Dissolve this window once the last batch lands: the feedback belongs to the surface that saved. */
@@ -347,9 +384,10 @@ export function VoiceCaptureSheet() {
     (saved: number, remaining: number) => {
       append(`已保存 ${saved} 笔流水`, "ok")
       if (remaining > 0) return
+      archiveActiveInbox()
       setCelebrating(true)
     },
-    [append],
+    [append, archiveActiveInbox],
   )
 
   const skipAll = useCallback(() => {

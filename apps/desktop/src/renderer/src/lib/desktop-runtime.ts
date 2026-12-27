@@ -205,5 +205,18 @@ export function installDesktopRuntimeBridge(): void {
     appIcons: () => invokeTauri<Awaited<ReturnType<Window["bubo"]["appIcons"]>>>("app_icons"),
     setAppIcon: (id) => invokeTauri<void>("set_app_icon", { id }),
     openDownloadPage: () => invokeTauri<void>("open_download_page"),
+    pickInboxFolder: async () => {
+      const { open } = await import("@tauri-apps/plugin-dialog")
+      const path = await open({
+        title: "选择手机收件箱同步文件夹",
+        multiple: false,
+        directory: true,
+      })
+      return path == null ? null : String(path)
+    },
+    revealPath: async (path) => {
+      const { revealItemInDir } = await import("@tauri-apps/plugin-opener")
+      await revealItemInDir(path)
+    },
   }
 }

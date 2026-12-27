@@ -10,6 +10,7 @@ import { createInterface } from "node:readline"
 import { createDesktopTrpcHandler, type DesktopTrpcRequest } from "../main/trpc/transport"
 import { CardImageStore } from "./card-image-store"
 import { SidecarCardService } from "./card-service"
+import { SidecarInboxService } from "./inbox-service"
 import { TauriLedgerStore } from "./ledger-store"
 import { SidecarVoiceService } from "./voice-service"
 import { VoiceTraceLog } from "./voice-trace-log"
@@ -72,12 +73,17 @@ async function main(): Promise<void> {
     getApi: () => ledgerStore.getApi(),
   })
 
+  const inbox = new SidecarInboxService({
+    userDataDir: requiredEnvironment("BUBO_SIDECAR_USER_DATA_DIR"),
+  })
+
   const handleTrpc = createDesktopTrpcHandler(
     () => ({
       api: ledgerStore.getApi(),
       ledgers: ledgerStore,
       voice,
       cards,
+      inbox,
       insights: ledgerStore.getInsights(),
       startInsight: (input) => ledgerStore.startInsight(input, settings.read().llm.apiKey),
     }),

@@ -8,6 +8,7 @@
 import { initTRPC } from "@trpc/server"
 import type { BuboApi, GenerateInsightInput, InsightsApi } from "@bubo/api"
 import type { CardService } from "./card-service"
+import type { InboxService } from "./inbox-service"
 import type { LedgerService } from "./ledger-service"
 import type { VoiceService } from "./voice-service"
 
@@ -18,6 +19,7 @@ export interface TrpcContext {
   ledgers: LedgerService
   voice: VoiceService
   cards: CardService
+  inbox: InboxService
 }
 
 const t = initTRPC.context<TrpcContext>().create({ isServer: true })
