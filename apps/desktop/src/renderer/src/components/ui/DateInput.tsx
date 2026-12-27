@@ -40,9 +40,9 @@ export function DateInput({
     >
       <DateField.Group
         fullWidth
-        variant="secondary"
+        variant="primary"
         isInvalid={isInvalid}
-        className={`${size === "sm" ? "h-[30px] min-h-[30px] px-2 text-[11.5px]" : ""} ${className ?? ""}`.trim()}
+        className={`border border-[var(--hair-2)] bg-[var(--surface-1)] ${size === "sm" ? "h-[30px] min-h-[30px] px-2 text-[11.5px]" : ""} ${className ?? ""}`.trim()}
       >
         <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
         <DateField.Suffix>

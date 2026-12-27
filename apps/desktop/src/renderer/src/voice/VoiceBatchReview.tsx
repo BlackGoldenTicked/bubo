@@ -9,7 +9,7 @@
  */
 
 import { useMemo, useState } from "react"
-import { Button, Checkbox, Input } from "@heroui/react"
+import { Button, Checkbox } from "@heroui/react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { CategorySummary } from "@bubo/api"
 import type { VoiceIntent } from "@bubo/shared/contracts"
@@ -44,9 +44,9 @@ const DOMAIN_LABEL: Record<string, string> = {
 }
 
 const FIELD_CLASS =
-  "w-full rounded-[6px] border border-[var(--hair-2)] bg-[var(--surface-1)] px-2 py-1.5 " +
-  "text-[12px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-5)] " +
-  "focus-visible:border-[var(--accent)]"
+  "h-[30px] min-w-0 rounded-[6px] border border-[var(--hair-2)] bg-[var(--surface-1)] px-2.5 " +
+  "text-[12px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--ink-5)] " +
+  "focus:border-[var(--accent)]"
 
 function summarizeNonCashflow(intent: VoiceIntent): string {
   switch (intent.domain) {
@@ -159,30 +159,28 @@ export function VoiceBatchReview({ intents, onFill, onSkipAll, onSaved }: Props)
         <span>调整后点「保存全部」，非流水记录用「填入表单」逐条确认</span>
       </div>
 
-      <div className="grid max-h-[62vh] grid-cols-2 gap-2.5 overflow-y-auto pr-1">
+      <div className="grid max-h-[62vh] grid-cols-2 gap-3 overflow-y-auto rounded-[10px] border border-[var(--hair-2)] bg-[var(--surface-2)]/65 p-3">
         {drafts.map((draft, index) => {
           const intent = draft.intent
           const flowKind = intent.domain === "cashflow" ? intent.flowKind : "expense"
+          const isIncome = flowKind === "income"
+          const accentColor = isIncome ? "var(--accent)" : "var(--red)"
           const error = errors[draft.key]
           return (
             <div
               key={draft.key}
-              className="rounded-[8px] border p-2.5"
+              className="rounded-[10px] border bg-[var(--surface-1)] p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-opacity"
               style={{
                 borderColor: error ? "var(--red)" : "var(--hair-2)",
-                background: draft.include ? "var(--surface-1)" : "var(--surface-2)",
+                opacity: draft.include ? 1 : 0.52,
               }}
             >
-              <div className="mb-2 flex items-center gap-2">
-                <span className="font-['IBM_Plex_Mono'] text-[11px] text-[var(--ink-4)]">
-                  {index + 1}
+              <div className="mb-2.5 flex items-center gap-2 border-b border-[var(--hair-3)] pb-2">
+                <span className="font-['IBM_Plex_Mono'] text-[11px] font-medium text-[var(--ink-4)]">
+                  #{index + 1}
                 </span>
-                <span
-                  className="text-[11.5px] font-medium"
-                  style={{ color: flowKind === "income" ? "var(--accent)" : "var(--red)" }}
-                >
-                  {DOMAIN_LABEL[intent.domain] ?? intent.domain} ·{" "}
-                  {flowKind === "income" ? "收入" : "支出"}
+                <span className="text-[11.5px] font-medium text-[var(--ink-2)]">
+                  {DOMAIN_LABEL[intent.domain] ?? intent.domain} · {isIncome ? "收入" : "支出"}
                 </span>
                 <div className="ml-auto flex items-center gap-1.5">
                   {intent.domain === "cashflow" ? (
@@ -205,42 +203,61 @@ export function VoiceBatchReview({ intents, onFill, onSkipAll, onSaved }: Props)
               </div>
 
               {intent.domain === "cashflow" ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex gap-1.5">
-                    <Input
-                      variant="secondary"
-                      className="flex-1"
+                <div className="flex flex-col gap-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)_108px] items-center gap-1.5">
+                    <input
+                      className={`${FIELD_CLASS} w-full`}
                       placeholder="项目"
                       value={draft.title}
                       onChange={(event) => patchDraft(draft.key, { title: event.target.value })}
                     />
-                    <Input
-                      variant="secondary"
-                      className="w-[100px]"
-                      placeholder="金额"
-                      value={draft.amount}
-                      onChange={(event) => patchDraft(draft.key, { amount: event.target.value })}
-                    />
+                    <label className="flex h-[30px] w-full cursor-text items-center gap-1 rounded-[6px] border border-[var(--hair-2)] bg-[var(--surface-1)] px-2 transition-colors focus-within:border-[var(--accent)]">
+                      <span
+                        className="select-none font-['IBM_Plex_Mono'] text-[12px] font-semibold"
+                        style={{ color: accentColor }}
+                      >
+                        {isIncome ? "+¥" : "-¥"}
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="min-w-0 flex-1 border-none bg-transparent text-right font-['IBM_Plex_Mono'] text-[12.5px] font-semibold outline-none placeholder:text-[var(--ink-5)]"
+                        style={{ color: accentColor }}
+                        placeholder="0.00"
+                        value={draft.amount}
+                        onChange={(event) => {
+                          const raw = event.target.value.replace(/[^\d.]/g, "")
+                          const dot = raw.indexOf(".")
+                          const cleaned =
+                            dot === -1
+                              ? raw
+                              : `${raw.slice(0, dot + 1)}${raw
+                                  .slice(dot + 1)
+                                  .replace(/\./g, "")
+                                  .slice(0, 2)}`
+                          patchDraft(draft.key, { amount: cleaned })
+                        }}
+                      />
+                    </label>
                   </div>
-                  <div className="flex gap-1.5">
-                    <div className="flex-1">
+                  <div className="grid grid-cols-[minmax(0,1fr)_108px] items-center gap-1.5">
+                    <div className="min-w-0">
                       <DateInput
                         value={draft.date}
                         onChange={(next) => patchDraft(draft.key, { date: next })}
                         size="sm"
                       />
                     </div>
-                    <Input
-                      variant="secondary"
-                      className="w-[110px]"
+                    <input
+                      className={`${FIELD_CLASS} w-full`}
                       placeholder="来源"
                       value={draft.source}
                       onChange={(event) => patchDraft(draft.key, { source: event.target.value })}
                     />
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 rounded-[6px] border border-[var(--hair-3)] bg-[var(--surface-2)]/50 px-2.5 py-1">
                     <span className="shrink-0 text-[11px] text-[var(--ink-4)]">分类</span>
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] text-[var(--ink-2)]">
+                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-[var(--ink-2)]">
                       {categories.find(
                         (category) => String(category.id) === String(draft.categoryId),
                       )?.name ??
@@ -271,7 +288,7 @@ export function VoiceBatchReview({ intents, onFill, onSkipAll, onSaved }: Props)
                     </div>
                   )}
                   <input
-                    className={FIELD_CLASS}
+                    className={`${FIELD_CLASS} w-full`}
                     placeholder="备注（可选）"
                     value={draft.note}
                     onChange={(event) => patchDraft(draft.key, { note: event.target.value })}
@@ -286,7 +303,7 @@ export function VoiceBatchReview({ intents, onFill, onSkipAll, onSaved }: Props)
               {intent.warnings.length > 0 && (
                 <ul className="mt-1.5 flex flex-col gap-0.5">
                   {intent.warnings.map((warning) => (
-                    <li key={warning} className="text-[11px] text-[var(--red)]">
+                    <li key={warning} className="text-[11px] text-[var(--ink-4)]">
                       {warning}
                     </li>
                   ))}

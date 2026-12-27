@@ -190,10 +190,6 @@ export function AddTxModal({
     setValue("categoryId", null)
   }
 
-  const amtNum = parseFloat(form.amount) || 0
-  const amtDisplay =
-    form.flowKind === "expense" ? `−¥ ${amtNum.toFixed(2)}` : `+¥ ${amtNum.toFixed(2)}`
-
   function handleClose() {
     reset(emptyTxForm())
     onClose()
@@ -269,49 +265,63 @@ export function AddTxModal({
                 >
                   金额
                 </Label>
-                <div
+                <label
+                  className="flex cursor-text items-center gap-1.5 rounded-[10px] border bg-[var(--surface-1)] px-4 py-3 transition-colors focus-within:ring-2"
                   style={{
-                    border: "1px solid var(--hair-2)",
-                    borderRadius: 10,
-                    padding: "12px 16px",
-                    background: "var(--surface-2)",
-                    display: "flex",
-                    alignItems: "center",
+                    borderColor: errors.amount ? "var(--red)" : "var(--hair)",
+                    // Subtle semantic focus ring matching expense/income color.
+                    ["--tw-ring-color" as string]:
+                      form.flowKind === "expense"
+                        ? "color-mix(in oklab, var(--red) 18%, transparent)"
+                        : "color-mix(in oklab, var(--accent) 18%, transparent)",
                   }}
                 >
                   <span
+                    className="select-none font-['IBM_Plex_Mono'] text-[26px] font-bold tracking-[-0.02em]"
                     style={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: 28,
-                      fontWeight: 700,
-                      flex: 1,
                       color: form.flowKind === "expense" ? "var(--red)" : "var(--accent)",
-                      letterSpacing: "-0.02em",
                     }}
                   >
-                    {amtDisplay}
+                    {form.flowKind === "expense" ? "-¥" : "+¥"}
                   </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="输入金额"
-                    aria-invalid={Boolean(errors.amount)}
-                    {...register("amount", {
+                  <Controller
+                    control={control}
+                    name="amount"
+                    rules={{
                       validate: (value) =>
                         (value.trim().length > 0 && Number(value) > 0) || "请输入大于 0 的金额",
-                    })}
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      outline: "none",
-                      fontSize: 14,
-                      color: "var(--ink-3)",
-                      width: 90,
-                      textAlign: "right",
                     }}
+                    render={({ field }) => (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder="0.00"
+                        aria-label="金额"
+                        aria-invalid={Boolean(errors.amount)}
+                        value={field.value}
+                        onBlur={field.onBlur}
+                        ref={field.ref}
+                        onChange={(event) => {
+                          const raw = event.target.value.replace(/[^\d.]/g, "")
+                          const dot = raw.indexOf(".")
+                          const cleaned =
+                            dot === -1
+                              ? raw
+                              : `${raw.slice(0, dot + 1)}${raw
+                                  .slice(dot + 1)
+                                  .replace(/\./g, "")
+                                  .slice(0, 2)}`
+                          field.onChange(cleaned)
+                        }}
+                        className="min-w-0 flex-1 border-none bg-transparent font-['IBM_Plex_Mono'] text-[26px] font-bold tracking-[-0.02em] outline-none placeholder:opacity-35"
+                        style={{
+                          color: form.flowKind === "expense" ? "var(--red)" : "var(--accent)",
+                        }}
+                      />
+                    )}
                   />
-                </div>
+                </label>
                 {errors.amount?.message && (
                   <div style={{ marginTop: 5, fontSize: 11, lineHeight: 1.4, color: "var(--red)" }}>
                     {errors.amount.message}
@@ -322,7 +332,8 @@ export function AddTxModal({
               {/* 项目 */}
               <FormField label="项目" required error={errors.counterparty?.message}>
                 <Input
-                  variant="secondary"
+                  variant="primary"
+                  className="border border-[var(--hair-2)] bg-[var(--surface-1)]"
                   placeholder="例如：菜市场/现金红包"
                   aria-invalid={Boolean(errors.counterparty)}
                   {...register("counterparty", {
@@ -356,7 +367,12 @@ export function AddTxModal({
               {/* 来源 + 日期 */}
               <div style={{ display: "flex", gap: 12 }}>
                 <FormField label="来源" className="flex-1">
-                  <Input variant="secondary" placeholder="例如：现金" {...register("source")} />
+                  <Input
+                    variant="primary"
+                    className="border border-[var(--hair-2)] bg-[var(--surface-1)]"
+                    placeholder="例如：现金"
+                    {...register("source")}
+                  />
                 </FormField>
                 <FormField label="日期" required error={errors.date?.message} className="flex-1">
                   <Controller
@@ -370,7 +386,12 @@ export function AddTxModal({
                 </FormField>
               </div>
               <FormField label="备注">
-                <Input variant="secondary" placeholder="可选" {...register("note")} />
+                <Input
+                  variant="primary"
+                  className="border border-[var(--hair-2)] bg-[var(--surface-1)]"
+                  placeholder="可选"
+                  {...register("note")}
+                />
               </FormField>
             </form>
           </Modal.Body>
